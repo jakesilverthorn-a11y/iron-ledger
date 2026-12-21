@@ -50,7 +50,7 @@ function wkBuild(ws, days, minutes) {
   var st = S.settings, plan = { ws: ws, minutes: minutes, days: {} }, hist = W.slice();
   (best || []).forEach(function (f, i) {
     var t = wkDayTime(ws, days[i]);
-    var r = generateWorkout({ minutes: minutes, groups: WK_FOCUS[f], gear: gearList(), level: st.level, goal: st.goal, now: t }, hist, (t % 100003) + i + 1);
+    var r = generateWorkout({ minutes: minutes, groups: WK_FOCUS[f], gear: gearList(), level: st.level, goal: st.goal, fresh: freshLv(), now: t }, hist, (t % 100003) + i + 1);
     plan.days[days[i]] = { f: f, t: t, items: r.items, est: r.estMin };
     // later days see the earlier planned ones as done, so exercises vary across the week
     hist = hist.concat([{ id: 'plan' + i, t: t, dur: minutes * 60, ex: r.items.map(function (it) { return { n: it.n, sets: [{ w: 0, r: it.lo }] }; }) }]);
@@ -116,7 +116,7 @@ function wkDaySheet(i) {
 }
 function wkRegen(i, focus) {
   var p = wkPlan(), dd = p.days[i], st = S.settings, t = wkDayTime(p.ws, i);
-  var r = generateWorkout({ minutes: p.minutes, groups: WK_FOCUS[focus], gear: gearList(), level: st.level, goal: st.goal, now: t }, realWorkouts(), (Date.now() % 100003) + 1);
+  var r = generateWorkout({ minutes: p.minutes, groups: WK_FOCUS[focus], gear: gearList(), level: st.level, goal: st.goal, fresh: freshLv(), now: t }, realWorkouts(), (Date.now() % 100003) + 1);
   p.days[i] = { f: focus, t: t, items: r.items, est: r.estMin };
   persist({ settings: true });
 }

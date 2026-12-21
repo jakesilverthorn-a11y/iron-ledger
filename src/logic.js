@@ -48,11 +48,11 @@ function fmtW(lb, unit) { if (!lb) return '0'; return toDisp(lb, unit); }
 var DYN_RE = /dynamic|circles|swings?\b|leg raises|elbows back|frog hops|march|kicks?\b|skip|inchworm|crossover|toe touch|side to side|lunge|walk|jacks|rotation|twist/i;
 function stretchKind(e) { if (!e || e.c !== 'stretching') return null; if (/SMR/.test(e.n)) return 'roll'; return DYN_RE.test(e.n) ? 'dyn' : 'static'; }
 /* held for time instead of counted in reps: the set's "reps" number is seconds */
-var TIMED_RE = /\b(plank|wall sit|isometric|l-sit|hollow body hold|dead hang|static hold)\b/i;
+var TIMED_RE = /\b(plank|wall sit|isometric|l-sit|hollow body hold|dead hang|static hold|goblet carry|overhead dumbbell carry)\b/i;
 function isTimed(e) {
   if (!e) return false;
   var k = stretchKind(e); if (k === 'static' || k === 'roll') return true;
-  return TIMED_RE.test(e.n) && !/wipers|push up to side plank|plank (jacks|to push)/i.test(e.n);
+  return TIMED_RE.test(e.n) && !/wipers|push up to side plank|plank (jacks|to push|pull)/i.test(e.n);
 }
 /* distance cardio (running, cycling, rowing...): each set holds d (km) and tm (seconds); r is 1 so it counts as a set */
 var DIST_SKIP = /rope|stair|step mill|prowler/i, KM_MI = 1.609344;
@@ -338,7 +338,7 @@ function candidatePool(opts) {
     if (!available(e, gm)) return false;
     if (e.gear.indexOf('other_gear') >= 0 || e.gear.indexOf('cardio') >= 0) return false;
     if ((LEVEL_RANK[e.l] || 2) > maxL) return false;
-    if (WEIRD.test(e.n)) return false;
+    if (WEIRD.test(e.n) && !e.cur) return false;
     if (injuryBlocked(e)) return false;
     if (e.gear.length === 1 && e.gear[0] === 'bodyweight') { var txt = e.i.join(' ').toLowerCase(); if (!gm.smith && /smith machine/.test(txt)) return false; if (!gm.cable && /pulley|cable/.test(txt)) return false; if (!gm.barbell && /barbell|power rack|squat rack/.test(txt)) return false;
       var nl = e.n.toLowerCase();
@@ -349,6 +349,13 @@ function candidatePool(opts) {
     return e.p.some(function (g) { return opts.groups.indexOf(g) >= 0; });
   });
 }
+var COMBO = /to press|to row|devil press|man maker|clean and press|jump squat|renegade|gorilla|squeeze press|high pull|b-stance|heels-elevated/i;
+/* how many workouts ago you last did an exercise for the very first time (0 = in your last workout) */
+function sinceNew(workouts) {
+  var seen = {}, last = -1, list = workouts.slice().sort(function (a, b) { return a.t - b.t; });
+  list.forEach(function (w, i) { w.ex.forEach(function (x) { if (!seen[x.n]) { seen[x.n] = 1; last = i; } }); });
+  return list.length - 1 - last;
+}
 function generateWorkout(opts, workouts, seed) {
   var G = GOALS[opts.goal] || GOALS.strength, R = rng(seed || 1);
   var groups = GROUP_ORDER.filter(function (g) { return opts.groups.indexOf(g) >= 0; });
@@ -356,10 +363,16 @@ function generateWorkout(opts, workouts, seed) {
   var hist = allHistories(workouts), rec = recency(workouts, opts.now);
   var budget = opts.minutes * 60 - (opts.minutes >= 30 ? 240 : 120);
   var chosen = [], counts = {}, used = 0;
+  var known = {}; groups.forEach(function (g) { known[g] = 0; });
+  Object.keys(hist).forEach(function (n) { BYNAME[n].p.forEach(function (g) { if (known[g] != null) known[g]++; }); });
   groups.forEach(function (g) { counts[g] = 0; });
   function weightOf(e, g, wantCompound) {
     var s = R() * 2.2, r = rec[e.n];
     if (hist[e.n] && (!r || r.d >= 7.5)) s += 0.9;   // familiar, but not done this week
+    if (!hist[e.n]) s -= 3 * Math.min(1, known[g] / 4);   // stick to lifts you have numbers for; new ones get their own slot below
+    else if (wantCompound) s += Math.min(1.2, hist[e.n].length * 0.3);   // the main lifts repeat the most, so progress is easy to see
+    if (wantCompound && COMBO.test(e.n)) s -= 2.5;        // good helpers, but not something to load heavy as a main lift
+    if (e.cur && !hist[e.n] && WEIRD.test(e.n)) s -= 4;   // fun extras: only offered in the new slot
     s -= recencyPenalty(r);
     var fk0 = famKey(e.n), fd = fk0 ? rec['fam:' + fk0] : null;
     if (fd != null && fd < 3.5) s -= 1.2;            // same kind of move (e.g. any crunch) in the last few days
@@ -411,6 +424,26 @@ function generateWorkout(opts, workouts, seed) {
     }
     chosen.push(p); used += t;
     e.p.forEach(function (pg) { if (counts[pg] != null && counts[pg] < 99) counts[pg] += (pg === g ? 1 : 0.5); });
+  }
+  /* something new now and then: one helper is traded for a move you have never logged. The main lifts are left alone.
+     fresh 0 = never, 1 = about every other workout, 2 = every workout (two in longer ones) */
+  if (opts.fresh && Object.keys(hist).length >= 6 && chosen.length >= 2) {
+    var want = opts.fresh > 1 ? (chosen.length >= 5 ? 2 : 1) : R() < [0.35, 0.7][sinceNew(workouts)] || sinceNew(workouts) > 1 ? 1 : 0;
+    want -= chosen.filter(function (c) { return !hist[c.n]; }).length;
+    var slots = chosen.map(function (c, i) { return i; }).filter(function (i) { return hist[chosen[i].n] && !chosen[i].comp; });
+    if (!slots.length && chosen[chosen.length - 1].g !== chosen[0].g && hist[chosen[chosen.length - 1].n]) slots = [chosen.length - 1];
+    while (want > 0 && slots.length) {
+      var si = slots.splice(Math.floor(R() * slots.length), 1)[0], old = chosen[si], rest = chosen.filter(function (c) { return c !== old; });
+      var fresh = pool.filter(function (e) {
+        if (hist[e.n] || e.p.indexOf(old.g) < 0 || (e.a == null && !e.cur && !e.fx)) return false;
+        if (rest.some(function (c) { return similar(c.n, e.n); })) return false;
+        var fk = famKey(e.n); return !fk || rest.filter(function (c) { return famKey(c.n) === fk; }).length < famCap(fk);
+      });
+      var ne = softPick(fresh, function (e) { return R() * 2.5 + (e.cur ? 1.4 : 0) + (e.k ? 0.5 : 0) + (STAPLE.test(e.n) ? 0.8 : 0) + (e.p[0] === old.g ? 1.2 : 0) + (isComp(e) ? 0 : 0.4) - (e.q === 'bands' ? 1.5 : 0) - recencyPenalty(rec[e.n]); }, R, 8);
+      if (!ne) continue;
+      var np = plan(ne, false), t0 = exTimeSec(old.sets, old.rest, 40); np.g = old.g; if (!isTimed(ne)) np.sets = Math.min(np.sets, old.sets);
+      used += exTimeSec(np.sets, np.rest, 40) - t0; chosen[si] = np; want--;
+    }
   }
   // fill remaining time by adding a set to compounds, then accessories
   var guard2 = 0;

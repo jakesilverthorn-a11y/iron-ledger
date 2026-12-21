@@ -31,7 +31,7 @@ function nativeQuick(k) {
   // today's planned workout if there is one, otherwise a fresh workout from your builder settings
   var p = typeof wkPlan === 'function' && wkPlan(), ti = Math.floor((Date.now() - weekStart(Date.now())) / DAY);
   if (p && p.ws === weekStart(Date.now()) && p.days[ti]) { newDraft(p.days[ti].items); render(); window.scrollTo(0, 0); toast('Started today\'s ' + p.days[ti].f + ' workout'); return; }
-  var st = S.settings, r = generateWorkout({ minutes: st.minutes, groups: st.groups, gear: gearList(), level: st.level, goal: st.goal }, realWorkouts(), (Date.now() % 100003) + 1);
+  var st = S.settings, r = generateWorkout({ minutes: st.minutes, groups: st.groups, gear: gearList(), level: st.level, goal: st.goal, fresh: freshLv() }, realWorkouts(), (Date.now() % 100003) + 1);
   U.plan = r.items.length ? r : null; render(); var pl = $('.plan-item'); if (pl) pl.scrollIntoView({ block: 'center' });
 }
 /* finished workouts go to Apple Health (Fitness app, Activity rings), if you allow it */
