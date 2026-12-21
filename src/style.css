@@ -533,3 +533,12 @@ html.shell #tabs, html.shell .rest-pill { translate: none; }
 .rctile .note { margin: 0; }
 .rcsub { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
 .rccard { align-items: center; }
+
+/* programs */
+.pgbar { height: 6px; border-radius: 3px; background: var(--surface2); overflow: hidden; }
+.pgbar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.pglift { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.pglift:last-child { border-bottom: 0; }
+.pgmax { display: flex; align-items: center; gap: 6px; flex: none; }
+.pgmax .input { width: 84px; text-align: right; }
+.pgmax .note { margin: 0; }

@@ -505,6 +505,7 @@ function finishDraft(draft, now) {
   });
   var out = { id: draft.id, t: draft.t, dur: Math.max(60, Math.round((now - draft.t) / 1000)), ex: ex };
   if (draft.easy) out.easy = 1;
+  if (draft.pg) out.pg = draft.pg;
   return out;
 }
 function workoutVolume(w) { var v = 0; w.ex.forEach(function (e) { if (isDist(BYNAME[e.n])) return; e.sets.forEach(function (s) { v += (+s.w || 0) * (+s.r || 0); }); }); return v; }

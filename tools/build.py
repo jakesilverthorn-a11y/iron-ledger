@@ -5,7 +5,7 @@ R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 src = lambda f: open(os.path.join(R, 'src', f)).read()
 data = src('data.json').replace('</', '<\\/')
 logic = src('logic.js').replace('__DATA__', data)
-js = '\n'.join([src('figure.js'), src('social.js'), src('server.js'), src('food.js'), src('body.js'), src('health.js'), src('native.js'), src('timers.js'), src('planner.js'), src('insights.js'), src('recap.js'), src('together.js'), src('ui.js')])
+js = '\n'.join([src('figure.js'), src('social.js'), src('server.js'), src('food.js'), src('body.js'), src('health.js'), src('native.js'), src('timers.js'), src('planner.js'), src('insights.js'), src('recap.js'), src('programs.js'), src('together.js'), src('ui.js')])
 css = src('style.css') + '\n' + src('figure.css')
 if '--artifact' in sys.argv:
     # the Claude artifact: one self-contained page, no PWA head

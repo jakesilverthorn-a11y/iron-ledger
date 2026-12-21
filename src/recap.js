@@ -151,6 +151,7 @@ function hardWeeks(W) {   // weeks in a row, up to last week, without a clear br
 function easyCard() {
   if (S.draft) return '';
   if (easyOn()) return '<div class="card section" style="gap:8px"><div class="xname">Easy week</div><div class="note">New workouts start 10% lighter with one set fewer. Next week picks up from your normal weights, and easy sessions don\'t count against your ranks.</div><button class="btn small" data-act="easyEnd">End the easy week</button></div>';
+  if (pgCur() && pgState(pgCur()).next) return '';   // a program has its own easy week
   var W = realWorkouts(); if (S.settings.easyNo && Date.now() - S.settings.easyNo < 21 * DAY) return '';
   var n = hardWeeks(W); if (n < 5) return '';
   var st = stalledList(allHistories(W)).length; if (n < 8 && st < 2) return '';
