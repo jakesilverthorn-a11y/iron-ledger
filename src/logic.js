@@ -109,13 +109,13 @@ function histEntry(ex, e, t) {
 }
 function exHistory(workouts, name) {
   var ex = BYNAME[name], out = [];
-  workouts.forEach(function (w) { w.ex.forEach(function (e) { if (e.n === name) { var h = histEntry(ex, e, w.t); if (h) out.push(h); } }); });
+  workouts.forEach(function (w) { w.ex.forEach(function (e) { if (e.n === name) { var h = histEntry(ex, e, w.t); if (h) { if (w.easy) h.easy = 1; out.push(h); } } }); });
   out.sort(function (a, b) { return a.t - b.t; });
   return out;
 }
 function allHistories(workouts) {
   var res = {};   // one pass over your workouts
-  workouts.forEach(function (w) { w.ex.forEach(function (e) { var ex = BYNAME[e.n]; if (!ex) return; var h = histEntry(ex, e, w.t); if (h) (res[e.n] = res[e.n] || []).push(h); }); });
+  workouts.forEach(function (w) { w.ex.forEach(function (e) { var ex = BYNAME[e.n]; if (!ex) return; var h = histEntry(ex, e, w.t); if (h) { if (w.easy) h.easy = 1; (res[e.n] = res[e.n] || []).push(h); } }); });
   Object.keys(res).forEach(function (n) { res[n].sort(function (a, b) { return a.t - b.t; }); });
   return res;
 }
@@ -139,7 +139,7 @@ function workBest(h, t, key) {
   var last = -1, i; for (i = 0; i < h.length; i++) if (h[i].t <= t) last = i;
   if (last < 0) return null;
   var cand = [];
-  for (i = last; i >= 0 && cand.length < 3; i--) if (h[i].t >= t - 60 * DAY) cand.push(h[i][key] || h[i].best);
+  for (i = last; i >= 0 && cand.length < 3; i--) if (!h[i].easy && h[i].t >= t - 60 * DAY) cand.push(h[i][key] || h[i].best);
   if (!cand.length) cand.push(h[last][key] || h[last].best);
   cand.sort(function (a, b) { return b - a; });
   var others = []; for (i = Math.max(0, last - 8); i <= last; i++) others.push(h[i][key] || h[i].best);
@@ -194,7 +194,7 @@ function lastSession(workouts, name) {
 function incrementLb(ex, unit) { return unit === 'kg' ? 2.5 * LB : 5; }
 /* suggested starting weight (lb) and reps for next time */
 function suggest(workouts, name, lo, hi, unit) {
-  var ex = BYNAME[name], ls = lastSession(workouts, name);
+  var ex = BYNAME[name], ls = lastSession(workouts.filter(function (w) { return !w.easy; }), name) || lastSession(workouts, name);   // easy weeks don't lower what comes next
   if (!ls) return { w: isBW(ex) ? 0 : null, r: lo };
   var sets = ls.e.sets, top = 0;
   sets.forEach(function (s) { if ((+s.w || 0) > top) top = +s.w || 0; });
@@ -503,7 +503,9 @@ function finishDraft(draft, now) {
     });
     if (sets.length) ex.push({ n: e.n, sets: sets });
   });
-  return { id: draft.id, t: draft.t, dur: Math.max(60, Math.round((now - draft.t) / 1000)), ex: ex };
+  var out = { id: draft.id, t: draft.t, dur: Math.max(60, Math.round((now - draft.t) / 1000)), ex: ex };
+  if (draft.easy) out.easy = 1;
+  return out;
 }
 function workoutVolume(w) { var v = 0; w.ex.forEach(function (e) { if (isDist(BYNAME[e.n])) return; e.sets.forEach(function (s) { v += (+s.w || 0) * (+s.r || 0); }); }); return v; }
 function workoutSets(w) { var n = 0; w.ex.forEach(function (e) { n += e.sets.length; }); return n; }

@@ -549,7 +549,7 @@ function viewTrain() {
   if (rw.length) recent = '<div class="section"><h2>Recent</h2><div class="card" style="padding:0 14px">' + rw.map(histRow).join('') + '</div></div>';
   var nudge = (dbState === 'local' && realWorkouts().length >= 3 && Date.now() - (st.lastBackup || 0) > 14 * DAY) ? '<button class="banner" style="width:100%;text-align:left" data-act="tab" data-t="settings"><span><b>Back up your workouts</b> · they live only on this phone. Tap to save a backup file.</span></button>' : '';
   var nextWk = typeof wkPlan === 'function' && wkPlan() && wkPlan().ws !== weekStart(Date.now()) ? weekPlanCard() : '';
-  return '<div class="screen">' + head + nudge + '<div class="cols"><div class="col">' + weekCard() + nextWk + tgJoinCard() + builder + plan + '<button class="btn block" data-act="startEmpty">Start an empty workout</button>' +
+  return '<div class="screen">' + head + nudge + '<div class="cols"><div class="col">' + recapPrompt() + weekCard() + easyCard() + nextWk + tgJoinCard() + builder + plan + '<button class="btn block" data-act="startEmpty">Start an empty workout</button>' +
     '<div class="card section" style="gap:10px"><div><h2 style="font-size:20px">Stretch session</h2><div class="note">Head-to-toe held stretches with a timer, no weights. Good for rest days or after training.</div></div><div class="row" style="gap:8px">' + [10, 15, 20].map(function (m) { return '<button class="btn small grow" data-act="stretchGo" data-m="' + m + '">' + m + ' min</button>'; }).join('') + '</div></div></div>' +
     '<div class="col">' + recCard + savedWorkoutsHTML() + recent + '</div></div></div>';
 }
@@ -665,11 +665,12 @@ function histRow(w) {
 function viewProg() {
   var seg = U.seg, W = statWorkouts(), sample = isSample();
   var head = '<div class="screen-head"><div><div class="sub">Strength over time</div><h1>Progress</h1></div></div>' +
-    '<div class="seg" role="tablist"><button role="tab" aria-selected="' + (seg === 'muscles') + '" data-act="seg" data-k="muscles">Muscles</button><button role="tab" aria-selected="' + (seg === 'lifts') + '" data-act="seg" data-k="lifts">Lifts</button><button role="tab" aria-selected="' + (seg === 'history') + '" data-act="seg" data-k="history">History</button></div>' +
+    '<div class="seg" role="tablist"><button role="tab" aria-selected="' + (seg === 'muscles') + '" data-act="seg" data-k="muscles">Muscles</button><button role="tab" aria-selected="' + (seg === 'lifts') + '" data-act="seg" data-k="lifts">Lifts</button><button role="tab" aria-selected="' + (seg === 'history') + '" data-act="seg" data-k="history">History</button><button role="tab" aria-selected="' + (seg === 'records') + '" data-act="seg" data-k="records">Records</button></div>' +
     (sample ? '<div class="banner"><span><b>Example data.</b> Finish your first workout and this is replaced by your own.</span></div>' : '');
   var body;
   if (seg === 'muscles') body = progMuscles(W);
   else if (seg === 'lifts') body = progLifts(W);
+  else if (seg === 'records') body = progRecords(W);
   else body = progHistory(W);
   return '<div class="screen">' + head + body + '</div>';
 }
@@ -729,7 +730,7 @@ function progLifts(W) {
 function progHistory(W) {
   if (!W.length) return '';
   var list = W.slice().reverse();
-  return calendarHTML(W) + '<div class="card" style="padding:0 14px">' + list.map(histRow).join('') + '</div>';
+  return (isSample() ? '' : '<button class="btn block" data-act="rcOpen" data-k="month" data-b="0">See your recap</button>') + calendarHTML(W) + '<div class="card" style="padding:0 14px">' + list.map(histRow).join('') + '</div>';
 }
 /* runs, rides and rows: distance, pace and speed over time */
 function cardioSheet(name, metric) {
@@ -1000,6 +1001,7 @@ async function keepAwake() { try { if (S.draft && navigator.wakeLock && !wakeLoc
 function newDraft(items) {
   var now = Date.now();
   S.draft = { id: 'w' + now, t: now, ex: items.map(function (it) { return makeWorkoutEx(realWorkouts(), it, unit()); }) };
+  if (easyOn()) { S.draft.easy = 1; S.draft.ex.forEach(easyItem); }
   U.rest = null; U.confirm = null; persist({ draft: true }); keepAwake();
 }
 /* warm-up and cool-down stretches for the muscles in a plan or the live workout */
@@ -1101,6 +1103,7 @@ document.addEventListener('click', function (ev) {
   if (a === 'gearEdit') { U.gearOpen = true; U.tab = 'settings'; render(); var gd = $('.gdet'); if (gd) gd.scrollIntoView({ block: 'start' }); return; }
   if (a === 'voiceOpt') { st.voice = d.k === 'on'; persist({ settings: true }); render(); return; }
   if (typeof insightsClick === 'function' && insightsClick(a, d)) return;
+  if (typeof recapClick === 'function' && recapClick(a, d)) return;
   if (a === 'ssToggle') { var sx = S.draft.ex[+d.x]; sx.ss = !sx.ss; persist({ draft: true }); render(); toast(sx.ss ? 'Superset: no rest between these two' : 'Superset removed'); return; }
   if ((a.indexOf('wk') === 0 || a === 'wpStart') && typeof plannerClick === 'function' && plannerClick(a, d)) return;
   if (/^push(On|Off|Test|TipNo|Fg)$/.test(a) && pushClick(a, d)) return;
@@ -1126,7 +1129,7 @@ document.addEventListener('click', function (ev) {
     var itm = { n: xe.n, g: g0, comp: isComp(xx), sets: xe.sets.filter(function (q) { return !q.wu; }).length || 3, lo: xe.lo, hi: xe.hi, rest: xe.rest };
     var nw = swapExercise({ minutes: st.minutes, groups: [g0], gear: gearList(), level: st.level, goal: st.goal }, S.draft.ex.map(function (z) { return { n: z.n }; }), itm, realWorkouts(), (Date.now() % 99991) + 1);
     if (!nw) { toast('No other ' + g0.toLowerCase() + ' exercise fits your equipment.'); return; }
-    S.draft.ex[+d.x] = makeWorkoutEx(realWorkouts(), nw, unit()); persist({ draft: true }); if (sheetOpen()) closeSheet(); render(); toast('Swapped to ' + nw.n); return;
+    S.draft.ex[+d.x] = easyMk(makeWorkoutEx(realWorkouts(), nw, unit())); persist({ draft: true }); if (sheetOpen()) closeSheet(); render(); toast('Swapped to ' + nw.n); return;
   }
   if (a === 'altEx') { altSheet('draft', +d.x); return; }
   if (a === 'altPlan') { altSheet('plan', +d.i); return; }
@@ -1429,6 +1432,26 @@ document.addEventListener('focusin', function (ev) { if (isTyping(ev.target) && 
 document.addEventListener('focusout', function () { fixViewport(); });
 if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { if (!isTyping(document.activeElement)) fixViewport(); });
 window.addEventListener('orientationchange', fixViewport);
+/* Safety net for the tab bar. iPhone doesn't always report that a text box closed (the box was replaced while focused, the app
+   was switched away, the phone was folded), which left the bar hidden. So check what is really going on: if nobody is typing,
+   or the keyboard isn't up, show the bar; if it was pushed off the screen, put it back. */
+var TABW = 0;
+function tabWatch() {
+  if (document.hidden) return;
+  var t = document.getElementById('tabs'), b = document.body; if (!t || b.classList.contains('gated')) return;
+  if (b.classList.contains('typing')) {
+    var ae = document.activeElement, vv = window.visualViewport, kb = !vv || Math.max(innerHeight, document.documentElement.clientHeight) - vv.height > 110;
+    if (isTyping(ae) && ae.isConnected && kb) { TABW = 0; return; }
+    if (++TABW < 2) return;   // twice in a row, so a keyboard that is still sliding up isn't mistaken for a closed one
+    TABW = 0; b.classList.remove('typing');
+  }
+  if (getComputedStyle(t).display === 'none' || t.offsetWidth < innerWidth * 0.6) return;
+  var r = t.getBoundingClientRect(), vh = window.visualViewport ? window.visualViewport.offsetTop + window.visualViewport.height : innerHeight;
+  if (r.top > vh - 20 || r.bottom < 60) { tabFixSet(0); fixViewport(); }
+}
+setInterval(tabWatch, 700);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(tabWatch, 300); });
+window.addEventListener('pageshow', function () { setTimeout(tabWatch, 300); });
 /* In the iPhone app and the Home Screen app there is no browser toolbar, so the page scrolls inside <body> instead of
    the window. The window then never scrolls, and the fixed tab bar cannot drift up the screen (iOS kept losing track of
    "the bottom" while the window scrolled). Window scrolling calls are pointed at <body> so the rest of the app is unchanged. */
@@ -1478,7 +1501,7 @@ function pickList() { return libList(filterEx(U.pickQ, U.pickGroups, U.pickQ ? '
 function refreshPick() { var l = $('#picklist'); if (l) l.innerHTML = pickList(); }
 function addExerciseTo(name) {
   var mode = U.pickMode || (S.draft ? 'draft' : 'plan'), it = defaultItem(name, S.settings.goal);
-  if (mode === 'draft' && S.draft) { S.draft.ex.push(makeWorkoutEx(realWorkouts(), it, unit())); persist({ draft: true }); }
+  if (mode === 'draft' && S.draft) { S.draft.ex.push(easyMk(makeWorkoutEx(realWorkouts(), it, unit()))); persist({ draft: true }); }
   else if (U.plan) { U.plan.items.push(it); }
   else { toast('Build a workout first.'); return; }
   closeSheet(); render(); toast('Added ' + name);
@@ -1519,7 +1542,7 @@ function altPick(name) {
   if (A.mode === 'draft') {
     var n = cur.sets.filter(function (q) { return !q.wu; }).length || it.sets;
     var keepRange = isBW(nx) === isBW(old);
-    S.draft.ex[A.i] = makeWorkoutEx(realWorkouts(), { n: name, sets: n, lo: keepRange ? cur.lo : it.lo, hi: keepRange ? cur.hi : it.hi, rest: cur.rest }, unit());
+    S.draft.ex[A.i] = easyMk(makeWorkoutEx(realWorkouts(), { n: name, sets: n, lo: keepRange ? cur.lo : it.lo, hi: keepRange ? cur.hi : it.hi, rest: cur.rest }, unit()));
     persist({ draft: true });
   } else {
     var p = U.plan.items[A.i];
@@ -1578,7 +1601,8 @@ function restoreFrom(txt) {
   j.workouts.forEach(function (w) {
     if (!w || !w.id || !Array.isArray(w.ex) || !w.t || have[w.id]) return;
     var ok = w.ex.every(function (e) { return e && BYNAME[e.n] && Array.isArray(e.sets); }); if (!ok) return;
-    S.workouts.push({ id: String(w.id), t: +w.t, dur: +w.dur || 3600, ex: w.ex.map(function (e) { return { n: e.n, sets: e.sets.map(function (s) { return { w: +s.w || 0, r: +s.r || 0 }; }) }; }), ed: Date.now() });
+    S.workouts.push({ id: String(w.id), t: +w.t, dur: +w.dur || 3600, ex: w.ex.map(function (e) { return { n: e.n, sets: e.sets.map(function (s) { var o = { w: +s.w || 0, r: +s.r || 0 }; ['d', 'tm', 'tp'].forEach(function (k) { if (+s[k] > 0) o[k] = +s[k]; }); return o; }) }; }), ed: Date.now() });
+    if (w.easy) S.workouts[S.workouts.length - 1].easy = 1;
     dirtyMonths[monthKey(+w.t)] = 1; added++; ids.push(String(w.id));
   });
   S.workouts.sort(function (a, b) { return a.t - b.t; });
