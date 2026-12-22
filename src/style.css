@@ -542,4 +542,6 @@ html.shell #tabs, html.shell .rest-pill { translate: none; }
 .pglift:last-child { border-bottom: 0; }
 .pgmax { display: flex; align-items: center; gap: 6px; flex: none; }
 .pgmax .input { width: 84px; text-align: right; }
-.pgmax .note { margin: 0; }
+.pgmax .note { margin: 0; white-space: nowrap; }
+.pgper { font-size: 13px; color: var(--muted); margin-top: 3px; }
+.pgper b { color: var(--accent-ink); font-weight: 600; }

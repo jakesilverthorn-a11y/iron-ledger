@@ -556,7 +556,9 @@ html.shell #tabs, html.shell .rest-pill { translate: none; }
 .pglift:last-child { border-bottom: 0; }
 .pgmax { display: flex; align-items: center; gap: 6px; flex: none; }
 .pgmax .input { width: 84px; text-align: right; }
-.pgmax .note { margin: 0; }
+.pgmax .note { margin: 0; white-space: nowrap; }
+.pgper { font-size: 13px; color: var(--muted); margin-top: 3px; }
+.pgper b { color: var(--accent-ink); font-weight: 600; }
 
 /* cartoon figures */
 .fig { display: block; width: 100%; height: 100%; }
@@ -5340,7 +5342,7 @@ function recapData(W, kind, back, prs) {
   r.prs = Object.keys(by).map(function (n) { var p = by[n]; p.up = (p.v / p.prev - 1) * 100; return p; }).sort(function (a, b) { return b.up - a.up; });
   return r;
 }
-function recMetric(n, v) { var x = BYNAME[n]; return isTimed(x) ? Math.round(v) + ' s' : isBW(x) ? Math.round(v) + ' reps' : toDisp(v, unit()) + ' ' + uLabel(); }
+function recMetric(n, v) { var x = BYNAME[n]; return isTimed(x) ? Math.round(v) + ' s' : isBW(x) ? Math.round(v) + ' reps' : toDisp(v, unit()) + ' ' + uLabel() + loadSuffix(BYNAME[n]); }
 function recapDelta(now, was, kind) {
   if (!was) return '';
   var d = Math.round((now / was - 1) * 100); if (!d) return 'same as the ' + kind + ' before';
@@ -5589,24 +5591,40 @@ function pgCard() {
 }
 function pgResults(p) {
   var seen = {}, out = [];
-  p.days.forEach(function (D) { D.m.forEach(function (m) { if (seen[m.n]) return; seen[m.n] = 1; var best = 0; pgSessions(p).forEach(function (w) { w.ex.forEach(function (e) { if (e.n === m.n) best = Math.max(best, sessionBestRank(BYNAME[m.n], e.sets, w.t)); }); }); if (best) out.push('<div class="lrow"><span class="grow">' + esc(m.n) + '</span><span class="num" style="font-size:18px">' + (p.e[m.n] ? toDisp(p.e[m.n], unit()) + ' → ' : '') + toDisp(best, unit()) + ' ' + uLabel() + '</span></div>'); }); });
+  p.days.forEach(function (D) { D.m.forEach(function (m) { if (seen[m.n]) return; seen[m.n] = 1; var best = 0; pgSessions(p).forEach(function (w) { w.ex.forEach(function (e) { if (e.n === m.n) best = Math.max(best, sessionBestRank(BYNAME[m.n], e.sets, w.t)); }); }); if (best) out.push('<div class="lrow"><span class="grow">' + esc(m.n) + '</span><span class="num" style="font-size:18px">' + (p.e[m.n] ? toDisp(p.e[m.n], unit()) + ' → ' : '') + toDisp(best, unit()) + ' ' + uLabel() + loadSuffix(BYNAME[m.n]) + '</span></div>'); }); });
   return out.length ? '<div><div class="note" style="margin:0">Est. 1RM, start to best</div>' + out.join('') + '</div>' : '';
+}
+/* what the number on a main lift means: one dumbbell, both, or the whole bar */
+function pgPer(n, lb) {
+  var x = BYNAME[n], s = loadInfo(x).s; if (!s) return '';
+  if (loadSuffix(x)) return '<b>Per dumbbell</b>' + (lb > 0 ? ' · both together ' + Math.round(parseFloat(toDisp(lb, unit())) * 20) / 10 + ' ' + uLabel() : '');
+  return '<b>' + esc(s) + '</b>';
+}
+document.addEventListener('input', function (ev) {   // keep the "both together" total in step while typing
+  var t = ev.target, n = t && t.getAttribute && t.getAttribute('data-pgmax'); if (!n) return;
+  var el = t.closest('.pglift').querySelector('.pgper'); if (el) el.innerHTML = pgPer(n, fromDisp(t.value, unit()) || 0);
+});
+function pgWhyNone(slot) {   // left out because of an injury setting, or because of the equipment
+  var gm = gearMap(gearList()), ar = {};
+  PG_LIFTS[slot][1].forEach(function (n) { var e = BYNAME[n]; if (e && available(e, gm) && !isBW(e)) injuryHits(e).forEach(function (h) { if (h.block) ar[h.a] = 1; }); });
+  var nm = INJ_AREAS.filter(function (q) { return ar[q[0]]; }).map(function (q) { return q[1].toLowerCase(); });
+  return nm.length ? 'Left out because of your ' + nm.join(' and ') + ' injury setting. Change it in Settings, under Injuries.' : 'Nothing fits your gear, so this one is left out';
 }
 function pgSetupSheet() {
   if (!U.pg) { U.pg = { k: 'str', n: clamp(S.settings.weekGoal || 3, 2, 5), min: clamp(Math.round(S.settings.minutes / 15) * 15, 45, 90), lift: {}, max: {} }; Object.keys(PG_LIFTS).forEach(function (s) { U.pg.lift[s] = pgDefaultLift(s); }); }
   var o = U.pg, need = {}, P = PG[o.k];
   PG_DAYS[o.n].forEach(function (D) { D.slice(1).forEach(function (s) { need[s.replace('*', '')] = 1; }); });
   var rows = Object.keys(PG_LIFTS).filter(function (s) { return need[s]; }).map(function (s) {
-    var n = o.lift[s], many = pgCands(s).length > 1; if (!n) return '<div class="pglift"><div class="grow"><div class="note" style="margin:0">' + PG_LIFTS[s][0] + '</div><div class="faint">Nothing fits your gear, so this one is left out</div></div></div>';
+    var n = o.lift[s], many = pgCands(s).length > 1; if (!n) return '<div class="pglift"><div class="grow"><div class="note" style="margin:0">' + PG_LIFTS[s][0] + '</div><div class="faint">' + pgWhyNone(s) + '</div></div></div>';
     if (o.max[n] === undefined) o.max[n] = pgStartMax(n);
-    return '<div class="pglift"><div class="grow"><div class="note" style="margin:0">' + PG_LIFTS[s][0] + (many ? ' · <button class="linkbtn accent" data-act="pgLift" data-s="' + s + '">Change</button>' : '') + '</div><div class="xname">' + esc(n) + '</div></div><label class="pgmax"><input class="input" inputmode="decimal" data-pgmax="' + esc(n) + '" value="' + (o.max[n] ? toDisp(o.max[n], unit()) : '') + '" placeholder="–" aria-label="Estimated 1-rep max for ' + esc(n) + '"><span class="note">' + uLabel() + '</span></label></div>';
+    return '<div class="pglift"><div class="grow"><div class="note" style="margin:0">' + PG_LIFTS[s][0] + (many ? ' · <button class="linkbtn accent" data-act="pgLift" data-s="' + s + '">Change</button>' : '') + '</div><div class="xname">' + esc(n) + '</div><div class="pgper">' + pgPer(n, o.max[n]) + '</div></div><label class="pgmax"><input class="input" inputmode="decimal" data-pgmax="' + esc(n) + '" value="' + (o.max[n] ? toDisp(o.max[n], unit()) : '') + '" placeholder="–" aria-label="Estimated 1-rep max for ' + esc(n) + ', ' + esc(loadInfo(BYNAME[n]).s.toLowerCase()) + '"><span class="note">' + uLabel() + loadSuffix(BYNAME[n]) + '</span></label></div>';
   }).join('');
   var any = Object.keys(need).some(function (s) { return o.lift[s]; });
   openSheet('Start a program', '<div class="seg" role="group" aria-label="Program">' + Object.keys(PG).map(function (k) { return '<button aria-pressed="' + (o.k === k) + '" data-act="pgKind" data-k="' + k + '">' + PG[k].n + '</button>'; }).join('') + '</div>' +
     '<div class="note">' + P.d + ' ' + P.wk.length + ' weeks, including an easy one.</div>' +
     '<div><span class="field-label">Workouts a week</span><div class="seg" role="group">' + [2, 3, 4, 5].map(function (n) { return '<button aria-pressed="' + (o.n === n) + '" data-act="pgN" data-v="' + n + '">' + n + '</button>'; }).join('') + '</div></div>' +
     '<div><span class="field-label">Minutes per workout</span><div class="seg" role="group">' + [45, 60, 75, 90].map(function (n) { return '<button aria-pressed="' + (o.min === n) + '" data-act="pgMin" data-v="' + n + '">' + n + '</button>'; }).join('') + '</div></div>' +
-    '<div><span class="field-label">Main lifts and your est. 1-rep max</span><div>' + rows + '</div><div class="note">Filled in from your workouts. Change a number if it looks off. If one is blank, you pick the weight the first time and the program takes it from there.</div></div>' +
+    '<div><span class="field-label">Main lifts and your est. 1-rep max</span><div>' + rows + '</div><div class="note">Filled in from your workouts, counted the same way you log them: for two dumbbells it is the weight of <b>one</b>, not both added up. Change a number if it looks off. If one is blank, you pick the weight the first time and the program takes it from there.</div></div>' +
     (pgCur() && pgState(pgCur()).next ? '<div class="banner"><span>This replaces the program you\'re on. Your logged workouts stay.</span></div>' : '') +
     '<button class="btn primary block" data-act="pgMake"' + (any ? '' : ' disabled') + '>Start the program</button>' + (any ? '' : '<div class="note">Programs need some weights or machines. Add your equipment in Settings.</div>'));
 }
@@ -6418,7 +6436,7 @@ function exerciseSheet(name, ctx) {
   if (h.length) {
     var best = Math.max.apply(null, h.map(function (x) { return x.best; })), bw = isBW(ex);
     extra = '<div class="section"><h3 style="font-size:20px">Your progress</h3>' + lineChart(h.map(function (x) { return { t: x.t, v: bw ? x.best : (unit() === 'kg' ? x.best / LB : x.best) }; }), { unit: bw ? ' reps' : ' ' + uLabel(), label: 'Progress for ' + name, fmt: function (v) { return Math.round(v); } }) +
-      '<div class="note">' + (bw ? 'Best set: ' + Math.round(best) + ' reps' : 'Best estimated 1-rep max: ' + toDisp(best, unit()) + ' ' + uLabel()) + ' · ' + h.length + ' session' + (h.length > 1 ? 's' : '') + '</div></div>';
+      '<div class="note">' + (bw ? 'Best set: ' + Math.round(best) + ' reps' : 'Best estimated 1-rep max: ' + toDisp(best, unit()) + ' ' + uLabel() + loadSuffix(ex)) + ' · ' + h.length + ' session' + (h.length > 1 ? 's' : '') + '</div></div>';
   }
   var add = '';
   if (S.draft) {
@@ -6719,7 +6737,7 @@ function progLifts(W) {
     }
     var pct = first ? (cur / first - 1) * 100 : 0;
     var pts = h.map(function (x) { return { t: x.t, v: x.best }; });
-    return '<button class="xrow" style="flex-wrap:wrap" data-act="openLift" data-n="' + esc(n) + '"><div class="grow"><div class="xname">' + esc(n) + '</div><div class="xmeta">' + (bw ? 'Best ' + Math.round(best) + ' reps' : 'Est. 1RM ' + toDisp(cur, unit()) + ' ' + uLabel()) + ' · ' + h.length + ' session' + (h.length > 1 ? 's' : '') + '</div></div>' + deltaHTML(h.length > 1 ? pct : null, '%') + '<div style="flex-basis:100%">' + spark(pts, first) + '</div></button>';
+    return '<button class="xrow" style="flex-wrap:wrap" data-act="openLift" data-n="' + esc(n) + '"><div class="grow"><div class="xname">' + esc(n) + '</div><div class="xmeta">' + (bw ? 'Best ' + Math.round(best) + ' reps' : 'Est. 1RM ' + toDisp(cur, unit()) + ' ' + uLabel() + loadSuffix(BYNAME[n])) + ' · ' + h.length + ' session' + (h.length > 1 ? 's' : '') + '</div></div>' + deltaHTML(h.length > 1 ? pct : null, '%') + '<div style="flex-basis:100%">' + spark(pts, first) + '</div></button>';
   }).join('') + '</div>';
 }
 function progHistory(W) {
@@ -6768,12 +6786,12 @@ function liftSheet(name, metric) {
   U.chartRedraw = function () { liftSheet(name, metric); };
   var first = H[0].best, cur = H[H.length - 1].best, best = Math.max.apply(null, H.map(function (x) { return x.best; }));
   var wtd = bw && H.some(function (x) { return x.topW > 0; });
-  var fmtv = function (lb) { return bw ? (wtd ? '≈' : '') + Math.round(lb) + ' reps' : toDisp(lb, u) + ' ' + uLabel(); };
+  var fmtv = function (lb) { return bw ? (wtd ? '≈' : '') + Math.round(lb) + ' reps' : toDisp(lb, u) + ' ' + uLabel() + loadSuffix(ex); };
   var segs = bw ? '' : '<div class="seg" role="group"><button aria-pressed="' + (metric === 'e1rm') + '" data-act="liftMetric" data-n="' + esc(name) + '" data-k="e1rm">Est. 1RM</button><button aria-pressed="' + (metric === 'top') + '" data-act="liftMetric" data-n="' + esc(name) + '" data-k="top">Top weight</button><button aria-pressed="' + (metric === 'vol') + '" data-act="liftMetric" data-n="' + esc(name) + '" data-k="vol">Volume</button></div>';
   var body = (isSample() ? '' : plateauBanner(name, H)) + segs + rangeSeg() + (pts.length ? '' : '<div class="note">No sessions in this window. Your last one was ' + esc(fmtDate(H[H.length - 1].t)) + '.</div>') + lineChart(pts, { unit: bw && metric !== 'vol' ? ' reps' : ' ' + uLabel(), t0: rb.t0, t1: rb.t1, label: name + ' trend', fmt: function (v) { return metric === 'vol' ? (v >= 1000 ? Math.round(v / 100) / 10 + 'k' : Math.round(v)) : Math.round(v * 10) / 10; } }) +
     '<div class="grid2"><div class="stat"><div class="v">' + fmtv(best) + '</div><div class="k">Best' + (bw ? '' : ' (est. 1RM)') + '</div></div><div class="stat"><div class="v">' + (H.length > 1 ? (cur >= first ? '+' : '') + Math.round((cur / first - 1) * 100) + '%' : '–') + '</div><div class="k">Since first session</div></div><div class="stat"><div class="v">' + fmtv(first) + '</div><div class="k">First session</div></div><div class="stat"><div class="v">' + H.length + '</div><div class="k">Sessions</div></div></div>' +
     '<div class="section"><h3 style="font-size:20px">Recent sessions</h3><div>' + H.slice(-6).reverse().map(function (x) { return '<div class="lrow"><span>' + fmtDateLong(x.t) + '</span><span class="num" style="font-size:18px">' + (bw && !x.topW ? x.topR + ' reps' : toDisp(x.topW, u) + ' ' + uLabel() + loadSuffix(ex) + ' × ' + x.topR) + (x.best >= best - 1e-6 && H.length > 1 ? '<span class="pr">BEST</span>' : '') + '</span></div>'; }).join('') + '</div></div>' +
-    (bw ? '' : pctTable(cur)) + liftRankCard(name, H) +
+    (bw ? '' : pctTable(cur, loadSuffix(ex))) + liftRankCard(name, H) +
     '<button class="btn block" data-act="openEx" data-n="' + esc(name) + '">How to do this exercise</button>';
   openSheet(name, body);
 }
@@ -7688,7 +7706,7 @@ function livePR(dx, s, pre) {
   var ex = BYNAME[dx.n]; if (!ex || isDist(ex) || isTimed(ex)) { if (pre) toast(pre); return; }
   var h = exHistory(realWorkouts(), dx.n), prev = 0; h.forEach(function (x) { if (x.best > prev) prev = x.best; });
   var setM = setMetric(ex, s), now = sessionBest(ex, dx.sets.filter(function (q) { return q.done && !q.wu; }));
-  var reps = isBW(ex) && !(+s.w > 0), fmt = function (v) { return reps ? Math.round(v) + ' reps' : toDisp(v, unit()) + ' ' + uLabel(); };
+  var reps = isBW(ex) && !(+s.w > 0), fmt = function (v) { return reps ? Math.round(v) + ' reps' : toDisp(v, unit()) + ' ' + uLabel() + loadSuffix(ex); };
   var lab = reps ? '' : 'Est. 1RM ', msg;
   if (!(setM > 0)) { if (pre) toast(pre); return; }
   if (prev > 0 && now > prev * 1.0001 && now > (dx.prShown || 0)) {
@@ -7792,11 +7810,11 @@ function calendarHTML(W) {
 function MON_FULL(m) { return ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m]; }
 
 /* ===== % of 1RM ===== */
-function pctTable(e1) {
+function pctTable(e1, suf) {
   if (!(e1 > 0)) return '';
   var rows = [[1, 100], [2, 0], [3, 0], [5, 0], [8, 0], [10, 0], [12, 0]].map(function (p) {
     var r = p[0], w = r === 1 ? e1 : e1 / (1 + r / 30);
-    return '<div class="lrow"><span>' + r + ' rep' + (r > 1 ? 's' : '') + ' <span class="faint">· ' + Math.round(w / e1 * 100) + '%</span></span><span class="num" style="font-size:18px">' + toDisp(w, unit()) + ' ' + uLabel() + '</span></div>';
+    return '<div class="lrow"><span>' + r + ' rep' + (r > 1 ? 's' : '') + ' <span class="faint">· ' + Math.round(w / e1 * 100) + '%</span></span><span class="num" style="font-size:18px">' + toDisp(w, unit()) + ' ' + uLabel() + (suf || '') + '</span></div>';
   }).join('');
   return '<div class="section"><h3 style="font-size:20px">What you could lift now</h3><div class="note">From your latest estimated 1-rep max. Use it to pick weights for a rep target.</div><div>' + rows + '</div></div>';
 }

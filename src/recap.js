@@ -37,7 +37,7 @@ function recapData(W, kind, back, prs) {
   r.prs = Object.keys(by).map(function (n) { var p = by[n]; p.up = (p.v / p.prev - 1) * 100; return p; }).sort(function (a, b) { return b.up - a.up; });
   return r;
 }
-function recMetric(n, v) { var x = BYNAME[n]; return isTimed(x) ? Math.round(v) + ' s' : isBW(x) ? Math.round(v) + ' reps' : toDisp(v, unit()) + ' ' + uLabel(); }
+function recMetric(n, v) { var x = BYNAME[n]; return isTimed(x) ? Math.round(v) + ' s' : isBW(x) ? Math.round(v) + ' reps' : toDisp(v, unit()) + ' ' + uLabel() + loadSuffix(BYNAME[n]); }
 function recapDelta(now, was, kind) {
   if (!was) return '';
   var d = Math.round((now / was - 1) * 100); if (!d) return 'same as the ' + kind + ' before';

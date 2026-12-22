@@ -104,24 +104,40 @@ function pgCard() {
 }
 function pgResults(p) {
   var seen = {}, out = [];
-  p.days.forEach(function (D) { D.m.forEach(function (m) { if (seen[m.n]) return; seen[m.n] = 1; var best = 0; pgSessions(p).forEach(function (w) { w.ex.forEach(function (e) { if (e.n === m.n) best = Math.max(best, sessionBestRank(BYNAME[m.n], e.sets, w.t)); }); }); if (best) out.push('<div class="lrow"><span class="grow">' + esc(m.n) + '</span><span class="num" style="font-size:18px">' + (p.e[m.n] ? toDisp(p.e[m.n], unit()) + ' → ' : '') + toDisp(best, unit()) + ' ' + uLabel() + '</span></div>'); }); });
+  p.days.forEach(function (D) { D.m.forEach(function (m) { if (seen[m.n]) return; seen[m.n] = 1; var best = 0; pgSessions(p).forEach(function (w) { w.ex.forEach(function (e) { if (e.n === m.n) best = Math.max(best, sessionBestRank(BYNAME[m.n], e.sets, w.t)); }); }); if (best) out.push('<div class="lrow"><span class="grow">' + esc(m.n) + '</span><span class="num" style="font-size:18px">' + (p.e[m.n] ? toDisp(p.e[m.n], unit()) + ' → ' : '') + toDisp(best, unit()) + ' ' + uLabel() + loadSuffix(BYNAME[m.n]) + '</span></div>'); }); });
   return out.length ? '<div><div class="note" style="margin:0">Est. 1RM, start to best</div>' + out.join('') + '</div>' : '';
+}
+/* what the number on a main lift means: one dumbbell, both, or the whole bar */
+function pgPer(n, lb) {
+  var x = BYNAME[n], s = loadInfo(x).s; if (!s) return '';
+  if (loadSuffix(x)) return '<b>Per dumbbell</b>' + (lb > 0 ? ' · both together ' + Math.round(parseFloat(toDisp(lb, unit())) * 20) / 10 + ' ' + uLabel() : '');
+  return '<b>' + esc(s) + '</b>';
+}
+document.addEventListener('input', function (ev) {   // keep the "both together" total in step while typing
+  var t = ev.target, n = t && t.getAttribute && t.getAttribute('data-pgmax'); if (!n) return;
+  var el = t.closest('.pglift').querySelector('.pgper'); if (el) el.innerHTML = pgPer(n, fromDisp(t.value, unit()) || 0);
+});
+function pgWhyNone(slot) {   // left out because of an injury setting, or because of the equipment
+  var gm = gearMap(gearList()), ar = {};
+  PG_LIFTS[slot][1].forEach(function (n) { var e = BYNAME[n]; if (e && available(e, gm) && !isBW(e)) injuryHits(e).forEach(function (h) { if (h.block) ar[h.a] = 1; }); });
+  var nm = INJ_AREAS.filter(function (q) { return ar[q[0]]; }).map(function (q) { return q[1].toLowerCase(); });
+  return nm.length ? 'Left out because of your ' + nm.join(' and ') + ' injury setting. Change it in Settings, under Injuries.' : 'Nothing fits your gear, so this one is left out';
 }
 function pgSetupSheet() {
   if (!U.pg) { U.pg = { k: 'str', n: clamp(S.settings.weekGoal || 3, 2, 5), min: clamp(Math.round(S.settings.minutes / 15) * 15, 45, 90), lift: {}, max: {} }; Object.keys(PG_LIFTS).forEach(function (s) { U.pg.lift[s] = pgDefaultLift(s); }); }
   var o = U.pg, need = {}, P = PG[o.k];
   PG_DAYS[o.n].forEach(function (D) { D.slice(1).forEach(function (s) { need[s.replace('*', '')] = 1; }); });
   var rows = Object.keys(PG_LIFTS).filter(function (s) { return need[s]; }).map(function (s) {
-    var n = o.lift[s], many = pgCands(s).length > 1; if (!n) return '<div class="pglift"><div class="grow"><div class="note" style="margin:0">' + PG_LIFTS[s][0] + '</div><div class="faint">Nothing fits your gear, so this one is left out</div></div></div>';
+    var n = o.lift[s], many = pgCands(s).length > 1; if (!n) return '<div class="pglift"><div class="grow"><div class="note" style="margin:0">' + PG_LIFTS[s][0] + '</div><div class="faint">' + pgWhyNone(s) + '</div></div></div>';
     if (o.max[n] === undefined) o.max[n] = pgStartMax(n);
-    return '<div class="pglift"><div class="grow"><div class="note" style="margin:0">' + PG_LIFTS[s][0] + (many ? ' · <button class="linkbtn accent" data-act="pgLift" data-s="' + s + '">Change</button>' : '') + '</div><div class="xname">' + esc(n) + '</div></div><label class="pgmax"><input class="input" inputmode="decimal" data-pgmax="' + esc(n) + '" value="' + (o.max[n] ? toDisp(o.max[n], unit()) : '') + '" placeholder="–" aria-label="Estimated 1-rep max for ' + esc(n) + '"><span class="note">' + uLabel() + '</span></label></div>';
+    return '<div class="pglift"><div class="grow"><div class="note" style="margin:0">' + PG_LIFTS[s][0] + (many ? ' · <button class="linkbtn accent" data-act="pgLift" data-s="' + s + '">Change</button>' : '') + '</div><div class="xname">' + esc(n) + '</div><div class="pgper">' + pgPer(n, o.max[n]) + '</div></div><label class="pgmax"><input class="input" inputmode="decimal" data-pgmax="' + esc(n) + '" value="' + (o.max[n] ? toDisp(o.max[n], unit()) : '') + '" placeholder="–" aria-label="Estimated 1-rep max for ' + esc(n) + ', ' + esc(loadInfo(BYNAME[n]).s.toLowerCase()) + '"><span class="note">' + uLabel() + loadSuffix(BYNAME[n]) + '</span></label></div>';
   }).join('');
   var any = Object.keys(need).some(function (s) { return o.lift[s]; });
   openSheet('Start a program', '<div class="seg" role="group" aria-label="Program">' + Object.keys(PG).map(function (k) { return '<button aria-pressed="' + (o.k === k) + '" data-act="pgKind" data-k="' + k + '">' + PG[k].n + '</button>'; }).join('') + '</div>' +
     '<div class="note">' + P.d + ' ' + P.wk.length + ' weeks, including an easy one.</div>' +
     '<div><span class="field-label">Workouts a week</span><div class="seg" role="group">' + [2, 3, 4, 5].map(function (n) { return '<button aria-pressed="' + (o.n === n) + '" data-act="pgN" data-v="' + n + '">' + n + '</button>'; }).join('') + '</div></div>' +
     '<div><span class="field-label">Minutes per workout</span><div class="seg" role="group">' + [45, 60, 75, 90].map(function (n) { return '<button aria-pressed="' + (o.min === n) + '" data-act="pgMin" data-v="' + n + '">' + n + '</button>'; }).join('') + '</div></div>' +
-    '<div><span class="field-label">Main lifts and your est. 1-rep max</span><div>' + rows + '</div><div class="note">Filled in from your workouts. Change a number if it looks off. If one is blank, you pick the weight the first time and the program takes it from there.</div></div>' +
+    '<div><span class="field-label">Main lifts and your est. 1-rep max</span><div>' + rows + '</div><div class="note">Filled in from your workouts, counted the same way you log them: for two dumbbells it is the weight of <b>one</b>, not both added up. Change a number if it looks off. If one is blank, you pick the weight the first time and the program takes it from there.</div></div>' +
     (pgCur() && pgState(pgCur()).next ? '<div class="banner"><span>This replaces the program you\'re on. Your logged workouts stay.</span></div>' : '') +
     '<button class="btn primary block" data-act="pgMake"' + (any ? '' : ' disabled') + '>Start the program</button>' + (any ? '' : '<div class="note">Programs need some weights or machines. Add your equipment in Settings.</div>'));
 }
