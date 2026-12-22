@@ -246,6 +246,47 @@ var FIG3 = (function () {
     if (near.gb) Q.grab = 1; holdOn(Q, G); return Q;
   }
 
+  /* ---------- elbows bend only the way a real one can ----------
+     The hand stays where it is. If the forearm folds in a direction the shoulder can't turn to (forward with the arm overhead, say),
+     the elbow swings round the shoulder-to-hand line by the smallest angle that fixes it. An elbow also stops folding at about 154 degrees. */
+  function sst(x, a, b) { x = clamp1((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
+  function swing(a, b, p) { var ax = cross(a, b), sn = len(ax), c = dot(a, b); if (sn < 1e-5) return p; ax = mul(ax, 1 / sn); return add(add(mul(p, c), cross(ax, p), sn), ax, dot(ax, p) * (1 - c)); }
+  function foldOff(so, el, wr, u, f, o) {   // degrees between the way the forearm folds and the middle of what the shoulder allows
+    var h = nrm(sub(el, so)), fa = nrm(sub(wr, el)), up = dot(h, u), c = perp(fa, h); if (len(c) < .03) return 0;
+    var r1 = nrm(perp(swing(mul(u, -1), h, f), h)), tv = add(add(add(mul(u, 24), f, 22 - 40 * sst(up, 0, .85)), o, -16), h, -27), r2 = perp(tv, h); r2 = len(r2) < .05 ? r1 : nrm(r2);
+    var w = sst(up, -.7, -.1) * (1 - sst(-dot(h, f), .25, .75) * (1 - sst(up, .2, .6))), ref = nrm(perp(add(mul(r1, 1 - w), r2, w), h));
+    return Math.acos(clamp1(dot(nrm(c), ref), -1, 1)) * 180 / Math.PI;
+  }
+  function elbows(Q, G, k) {
+    var u = nrm(Q.u), rs = nrm(Q.rs || Q.rh), f = nrm(cross(u, rs)), free = G.x3 && G.x3.elbow === 'free';
+    SD.forEach(function (s, i) {
+      var g = i ? -1 : 1, so = Q['so' + s], el = Q['el' + s], wr = Q['wr' + s], h = nrm(sub(el, so)), fv = sub(wr, el), fl = len(fv), fa = nrm(fv), c = dot(h, fa), MX = -.9;
+      if (c < MX) { var pp = perp(fa, h); if (len(pp) > .01) { fa = nrm(add(mul(h, MX), nrm(pp), Math.sqrt(1 - MX * MX))); wr = add(el, fa, fl); Q['wr' + s] = wr; } }
+      if (free || Q.barBack || G.T.elbow === 'free') return;
+      var o = mul(rs, g), LIM = 112, d0 = foldOff(so, el, wr, u, f, o); if (d0 <= LIM) return;
+      var ax = nrm(sub(wr, so)), v = sub(el, so), best = 0, t;
+      for (t = 4; t <= 180 && !best; t += 4) for (var q = -1; q <= 1; q += 2) { var e2 = add(so, rmul(axang(ax, q * t * Math.PI / 180), v)); if (foldOff(so, e2, wr, u, f, o) <= LIM) { best = q * t; break; } }
+      if (G.dbg) G.dbg(s, best);
+      if (best) Q['el' + s] = add(so, rmul(axang(ax, best * Math.PI / 180), v));
+    });
+    if (G.glide) SD.forEach(function (s) {
+      var g = G.glide[s]; if (!g) return; var so = Q['so' + s], v = sub(Q['el' + s], so), ax = nrm(sub(Q['wr' + s], so)), x = dot(v, ax), h = len(sub(v, mul(ax, x))), i = clamp1(k, 0, 1) * (g.length - 1), j = Math.min(Math.floor(i), g.length - 2), p = perp(lerp(g[j], g[j + 1], i - j), ax);
+      if (len(p) > .15) { p = Q['pl' + s] = nrm(p); Q['el' + s] = add(add(so, ax, x), p, h); }
+    });
+    return Q;
+  }
+  function glide(G) {   // where an elbow would snap from one side to another part way through, ease it across instead
+    var N = 40, T = { R: [], L: [] }, i, out = null; G.glide = null;
+    for (i = 0; i <= N; i++) { var Q = elbows(G.T.mv ? mvJoints(G, i / N) : joints(G, i / N), G, i / N); SD.forEach(function (s) { var so = Q['so' + s], v = sub(Q['el' + s], so), ax = nrm(sub(Q['wr' + s], so)); T[s].push({ p: sub(v, mul(ax, dot(v, ax))), el: Q['el' + s], so: so, wr: Q['wr' + s] }); }); }
+    SD.forEach(function (s) {
+      var a = T[s], snap = 0; for (i = 1; i <= N; i++) snap = Math.max(snap, len(sub(a[i].el, a[i - 1].el)) - len(sub(a[i].so, a[i - 1].so)) - len(sub(a[i].wr, a[i - 1].wr)));
+      var hs = a.map(function (q) { return len(q.p); }), hi = Math.max.apply(null, hs), lo = Math.min.apply(null, hs); if (snap < 4 && !(lo < 3 && hi > 5)) return; out = out || {}; var W = snap < 4 ? 2 : 7;   // a nearly straight arm keeps the direction it bent in
+      var d = a.map(function (q, i) { if (hs[i] >= 2.5 || hi < 5) return nrm(q.p); for (var j = 1; j <= N; j++) for (var g = -1; g <= 1; g += 2) if (hs[i + g * j] >= 2.5) return nrm(a[i + g * j].p); return nrm(q.p); });
+      out[s] = d.map(function (_, i) { var m = [0, 0, 0]; for (var j = -W; j <= W; j++) { var q = clamp1(i + j, 0, N); m = add(m, d[q], 1 - Math.abs(j) / (W + 1)); } return nrm(m); });
+    });
+    G.glide = out;
+  }
+
   /* ---------- joints -> bone matrices ---------- */
   function bone(R, anchorRest, anchorNow, ax, s) {   // rotate (and stretch along ax by s) about a rest point, then move it into place
     var A = R; if (s && Math.abs(s - 1) > 1e-3) { var k = s - 1, S = [0, 1, 2].map(function (j) { return [ax[0] * ax[j] * k + (j === 0 ? 1 : 0), ax[1] * ax[j] * k + (j === 1 ? 1 : 0), ax[2] * ax[j] * k + (j === 2 ? 1 : 0)]; }); A = rmm(R, S); }
@@ -259,7 +300,7 @@ var FIG3 = (function () {
     return [0, 0, mode === 's' ? -z : z];
   }
   function pose(G, k) {
-    var Q = G.T.mv ? mvJoints(G, k) : joints(G, k), T = G.T, B = {}, ID = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    var Q = elbows(G.T.mv ? mvJoints(G, k) : joints(G, k), G, k), T = G.T, B = {}, ID = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
     var pelF = function (u, r) { r = nrm(perp(r, u)); return [cross(u, r), u, r]; };   // columns: forward, up, right
     var tl = len(sub(RJ.uaR, [0, 0, RJ.uaR[2]])), restTor = (RJ.uaR[1] - RJ.root[1]), sT = len(sub(Q.sho, Q.hip)) / restTor;
     var cur = (Q.P.cv === undefined ? G.cv * k : Q.P.cv) * Math.PI / 180, Rp = pelF(Q.u, Q.rh), Rc = pelF(Q.u, Q.rs); if (cur) { Rp = rmm(axang([0, 0, 1], cur), Rp); Rc = rmm(axang([0, 0, 1], -cur), Rc); }
@@ -288,7 +329,7 @@ var FIG3 = (function () {
       var so = add(add(so0, Rc[1], lift), Rc[0], fwd); so = add(so, Rc[2], -sg * lift * .45);
       var cl0 = at(B.ch, RJ['cl' + s]), Rcl = rmm(rmin(nrm(sub(so0, cl0)), nrm(sub(so, cl0))), Rc); B['cl' + s] = bone(Rcl, RJ['cl' + s], cl0);
       // ---- arm: keep the wrist where the pose wants it
-      var pole = sub(el, lerp(Q['so' + s], wr, .5)); if (len(pole) < .6) pole = add(mul(Rc[0], -1), Rc[1], -.3);
+      var pole = sub(el, lerp(Q['so' + s], wr, .5)); if (Q['pl' + s]) pole = add(pole, Q['pl' + s], 2); else if (len(pole) < .6) pole = add(mul(Rc[0], -1), Rc[1], -.3);
       var r = ik3(so, wr, LEN.ua, LEN.fa, pole); el = r.m; wr = r.e;
       var ud = nrm(sub(el, so)), fdr = nrm(sub(wr, el)), cx = cross(ud, fdr), bend = Math.asin(clamp1(len(cx), 0, 1)) * 180 / Math.PI; if (dot(ud, fdr) < 0) bend = 180 - bend;
       var fb, bs = G.best && G.best[s]; if (bs) fb = rmul(rmin(bs.ud, ud), bs.hg); else fb = rmul(rmin(mul(Rc[1], -1), ud), Rc[2]);
@@ -460,6 +501,7 @@ var FIG3 = (function () {
     
     if (X.ax) G.ax = X.ax; else if (T.fv && /pull|chin|press|upright|shrug/.test(n) && o.grip !== 'n') G.ax = null;
     // the most bent moment of each arm tells us which way a straight arm's elbow points
+    glide(G);
     G.scan = { R: [], L: [] }; for (var i = 0; i <= 8; i++) pose(G, i / 8); var sc = G.scan; G.scan = null; G.best = {};
     SD.forEach(function (s) { var b = sc[s].reduce(function (m, q) { return q.bend > m.bend ? q : m; }, { bend: 0 }); G.best[s] = b.bend > 22 && b.bend < 172 ? b : null; });
     if (G.box_) { G.low = [0, 999, 0]; for (i = 0; i <= 4; i++) { var Ql = pose(G, i / 4); if (Ql.hip[1] < G.low[1]) G.low = Ql.hip; } }
