@@ -1,7 +1,7 @@
 /* Moves written straight in 3D (the pose words are explained in figure3d.js, "moves written straight in 3D").
    Floor is y = 0, a standing hip is at 81, shoulders at 131, one unit is about 6 mm. x is forward, z is the figure's right.
    The files in this folder are joined in order into one function. */
-var MV3 = {};
+var MV3 = {}, PALM3 = {};   // PALM3: which way the palms turn, for moves that only need that
 (function () {
   function P(a, b, c) { var r = {}; [a, b, c].forEach(function (o) { for (var k in o || {}) r[k] = o[k]; }); return r; }
   function M(names, K, cap, o) { names.split('|').forEach(function (n) { MV3[n] = P({ K: K, cap: cap }, o); }); }
@@ -28,7 +28,7 @@ var MV3 = {};
   function throwAt(ks, to, from) { var f = function (L, Q, G) { var c = from ? Q[from] : mid(Q), t = (Q.k - ks) / (1 - ks); if (t > 0) c = [c[0] + (to[0] - c[0]) * t, c[1] + (to[1] - c[1]) * t + Math.sin(t * Math.PI) * 6, c[2] + (to[2] - c[2]) * t]; G.ball(L, c, 9, C.ball); }; f.toss = 1; return f; }
   function cone(x, z, h) { return function (L, Q, G) { var H = h || 14; G.box(L, [x, .6, z || 0], [6, .6, 6], C.cone); G.cyl(L, [x, 0, z || 0], [x, H * .4, z || 0], 4.4, C.cone); G.cyl(L, [x, H * .4, z || 0], [x, H * .75, z || 0], 3, C.cone); G.cyl(L, [x, H * .75, z || 0], [x, H, z || 0], 1.7, C.cone); }; }
   function hurdle(x, h) { return function (L, Q, G) { [-24, 24].forEach(function (z) { G.cyl(L, [x, 0, z], [x, h, z], 1.3, C.post); G.box(L, [x, 1, z], [8, 1, 1.6], C.post); }); G.box(L, [x, h, 0], [1, 2.4, 25], C.cone); }; }
-  function kb(w) { return function (L, Q, G) { var g = w === 'R' ? Q.gripR : w === 'L' ? Q.gripL : mid(Q), h = w === 'R' ? Q.hdR : w === 'L' ? Q.hdL : un([Q.hdR[0] + Q.hdL[0], Q.hdR[1] + Q.hdL[1], Q.hdR[2] + Q.hdL[2]]); G.kbell(L, g, h[1] > .5 ? [-.62, -.35, w === 'L' ? -.35 : .35] : [h[0], h[1] - .5, h[2]]); }; }
+  function kb(w) { return function (L, Q, G) { var g = w === 'R' ? Q.gripR : w === 'L' ? Q.gripL : mid(Q), h = w === 'R' ? Q.hdR : w === 'L' ? Q.hdL : un([Q.hdR[0] + Q.hdL[0], Q.hdR[1] + Q.hdL[1], Q.hdR[2] + Q.hdL[2]]); var pq = Q['palm' + (w === 'L' ? 'L' : 'R')]; G.kbell(L, g, h[1] > .5 ? pq ? un([-pq[0] * .65, -.4, -pq[2] * .65]) : [-.62, -.35, w === 'L' ? -.35 : .35] : [h[0], h[1] - .5, h[2]]); }; }
   function sled(x) { return function (L, Q, G) { G.box(L, [x, 3, 0], [24, 2, 17], C.dark); G.cyl(L, [x, 5, 0], [x, 26, 0], 1.6, C.steel); G.cyl(L, [x, 6, 0], [x, 17, 0], 14, C.pad); }; }
   function drag(x) { return function (L, Q, G) { ['R', 'L'].forEach(function (s) { G.cyl(L, Q['grip' + s], [x, 8, 0], .8, C.cable); }); }; }
   function hold(fn) { return function (L, Q, G) { fn(L, mid(Q), G, Q); }; }
