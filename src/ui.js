@@ -225,30 +225,32 @@ function ico(name) {
   return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (P[name] || '') + '</svg>';
 }
 function hasPhoto(ex) { return !!ex && ex.a != null && !!DATA.atlas[ex.a]; }
+/* the 3D figure covers every exercise; without WebGL the flat drawing covers most and photos the rest */
+function fig3On(ex) { return !!ex && FIG3.ok() && FIG3.has(ex); }
 function photoHTML(ex, anim, extra) {
-  if (!hasPhoto(ex)) { var T0 = FIG.forEx(ex); return '<div class="demo cg' + (extra ? ' ' + extra : '') + '" role="img" aria-label="' + esc(ex ? ex.n : '') + ' demonstration">' + (T0 ? (FIG3.ok() ? FIG3.thumb(ex) : FIG.thumb(T0)) : '') + '</div>'; }
+  if (!hasPhoto(ex)) { var T0 = fig3On(ex) || FIG.forEx(ex); return '<div class="demo cg' + (extra ? ' ' + extra : '') + '" role="img" aria-label="' + esc(ex ? ex.n : '') + ' demonstration">' + (T0 ? (FIG3.ok() ? FIG3.thumb(ex) : FIG.thumb(T0)) : '') + '</div>'; }
   var a = anim ? DATA.atlas2[ex.a2] : DATA.atlas[ex.a], r = anim ? ex.r2 : ex.r, rows = a[1], y = rows > 1 ? (r / (rows - 1) * 100) : 0;
   return '<div class="demo' + (anim ? ' anim' : '') + (extra ? ' ' + extra : '') + '" role="img" aria-label="' + esc(ex.n) + ' demonstration" style="background-image:url(' + a[0] + ');background-size:' + (anim ? 200 : 100) + '% ' + (rows * 100) + '%;background-position-x:0%;background-position-y:' + y + '%"></div>';
 }
 /* small picture used in lists: the cartoon figure when we have one, otherwise the photo */
 function demoHTML(ex, anim, extra) {
-  var T = !anim && FIG.forEx(ex);
+  var T = !anim && (fig3On(ex) || FIG.forEx(ex));
   if (T) return '<div class="demo cg' + (extra ? ' ' + extra : '') + '" role="img" aria-label="' + esc(ex.n) + ' demonstration">' + (FIG3.ok() ? FIG3.thumb(ex) : FIG.thumb(T)) + '</div>';
   return photoHTML(ex, anim, extra);
 }
 function demoInner(ex) {
-  var T = FIG.forEx(ex), mode = T && (U.demoMode !== 'photo' || !hasPhoto(ex)) ? 'cartoon' : 'photo';
+  var T = fig3On(ex) || FIG.forEx(ex), mode = T && (U.demoMode !== 'photo' || !hasPhoto(ex)) ? 'cartoon' : 'photo';
   var tog = T && hasPhoto(ex) ? '<div class="seg" role="group" aria-label="Demo style"><button aria-pressed="' + (mode === 'cartoon') + '" data-act="demoMode" data-m="cartoon" data-n="' + esc(ex.n) + '">' + (FIG3.ok() ? '3D' : 'Cartoon') + '</button><button aria-pressed="' + (mode === 'photo') + '" data-act="demoMode" data-m="photo" data-n="' + esc(ex.n) + '">Photos</button></div>' : '';
   if (mode === 'cartoon' && FIG3.ok()) {
     var stp = FIG3.steps(ex);
     return '<div class="demo cg big live3" role="img" aria-label="' + esc(ex.n) + ' animated demonstration"><canvas id="fig3live" width="900" height="600"></canvas><span class="turnhint">↔ Drag to turn</span></div>' +
-      (stp.length > 1 ? '<div class="steps3 n' + stp.length + '">' + stp.map(function (q, i) { return '<button class="step3" data-act="fig3Step" data-i="' + i + '" aria-label="Show step ' + (i + 1) + '"><canvas width="' + (stp.length > 2 ? 420 : 520) + '" height="' + (stp.length > 2 ? 280 : 347) + '"></canvas><span class="s3n">' + (i + 1) + '</span><span class="s3c">' + esc(q.c) + '</span></button>'; }).join('') + '</div>' : '') +
+      (stp.length > 1 ? '<div class="steps3 n' + stp.length + '">' + stp.map(function (q, i) { return '<button class="step3" data-act="fig3Step" data-i="' + i + '" aria-label="Show step ' + (i + 1) + '"><canvas width="' + (stp.length > 2 ? 420 : 520) + '" height="' + (stp.length > 2 ? 280 : 347) + '"></canvas><span class="s3n">' + (i + 1) + '</span><span class="s3c">' + esc(q.c) + '</span></button>'; }).join('') + '</div>' : stp.length ? '<div class="note s3one">' + esc(stp[0].c) + '</div>' : '') +
       '<div class="note">Red: the muscles doing the work. Orange: the ones helping.' + (stp.length > 1 ? ' Tap a step to freeze on it.' : '') + '</div>' + tog;
   }
   var two = mode === 'cartoon' && FIG.frontOK(T);
   var pic = mode === 'cartoon' ? (two
       ? '<div class="figpair" role="img" aria-label="' + esc(ex.n) + ' animated demonstration, side and front"><div class="demo cg"><svg class="fig" id="figlive" viewBox="0 0 300 200" aria-hidden="true"></svg><span class="figlab">Side</span></div><div class="demo cg"><svg class="fig" id="figfront" viewBox="80 0 140 200" aria-hidden="true"></svg><span class="figlab">Front</span></div></div>'
-      : '<div class="demo cg big" role="img" aria-label="' + esc(ex.n) + ' animated demonstration"><svg class="fig" id="figlive" viewBox="0 0 300 200" aria-hidden="true"></svg></div>') + '<div class="note">' + (T.top ? 'Seen from above, lying on the bench. ' : '') + 'Red marks the muscles doing the work.</div>' : photoHTML(ex, true, 'big') + '<div class="note">' + (T ? 'Photos flip between the start and end of the move.' : 'Photos flip between the start and end of the move. No 3D figure for this one yet.') + '</div>';
+      : '<div class="demo cg big" role="img" aria-label="' + esc(ex.n) + ' animated demonstration"><svg class="fig" id="figlive" viewBox="0 0 300 200" aria-hidden="true"></svg></div>') + '<div class="note">' + (T.top ? 'Seen from above, lying on the bench. ' : '') + 'Red marks the muscles doing the work.</div>' : photoHTML(ex, true, 'big') + '<div class="note">' + 'Photos flip between the start and end of the move.' + '</div>';
   return pic + tog;
 }
 function startDemo(ex) {

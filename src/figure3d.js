@@ -200,6 +200,52 @@ var FIG3 = (function () {
     });
   }
 
+  /* ---------- moves written straight in 3D (moves3d.js) ----------
+     h hip centre, t lean forward (-90 on the back, 90 face down), tl lean to the right, rl roll, tw turn right, cv curl, hd chin down
+     legs R L or f (both): ['a', forward, out, knee, turn, point] angles, or ['t', x, y, z, knee direction] ankle position
+     arms r l or a (both): ['a', forward, out, elbow, turn], ['t', x, y, z, elbow direction] in the room, ['s', forward, up, out, elbow direction] from the shoulders */
+  var RAD = Math.PI / 180;
+  function mvPose(p) {
+    if (p._q) return p._q; var q = { p: p }, t = (p.t || 0) * RAD, tl = (p.tl || 0) * RAD, u = [Math.sin(t) * Math.cos(tl), Math.cos(t) * Math.cos(tl), Math.sin(tl)], rh = nrm(perp([0, 0, 1], u)); if (p.yw) { var Y = axang([0, 1, 0], -p.yw * RAD); u = rmul(Y, u); rh = rmul(Y, rh); }
+    if (p.rl) rh = rmul(axang(u, p.rl * RAD), rh); var fw = cross(u, rh), rs = p.tw ? rmul(axang(u, -p.tw * RAD), rh) : rh; if (p.sl) rs = nrm(add(rs, u, Math.sin(p.sl * RAD))); var fs = nrm(cross(u, rs));
+    q.u = u; q.rh = rh; q.rs = rs; var hd = (p.hd || 0) * RAD, hl = (p.hl || 0) * RAD; q.head = nrm(add(add(mul(u, Math.cos(hd) * Math.cos(hl)), fs, Math.sin(hd)), rs, Math.sin(hl)));
+    var hip = p.h ? p.h.slice() : [0, 0, 0], leg = {}, low = 1e9;
+    SD.forEach(function (s, i) {
+      var g = i ? -1 : 1, L = p[s] || p.f, o = mul(rh, g), hp = add(hip, rh, g * HIPZ), kn, an, toe, pt; if (L[0] === 'a') {
+        var f = L[1] * RAD, a = (L[2] || 0) * RAD, e = (L[3] || 0) * RAD, hr = (L[4] || 0) * RAD; pt = (L[5] === undefined ? 22 : L[5]) * RAD;
+        var d = add(add(mul(u, -Math.cos(f) * Math.cos(a)), fw, Math.sin(f) * Math.cos(a)), o, Math.sin(a)), b = nrm(perp(add(mul(u, -Math.sin(f)), fw, -Math.cos(f)), d)), n2 = mul(cross(d, b), g); b = nrm(add(mul(b, Math.cos(hr)), n2, Math.sin(hr)));
+        var sd = add(mul(d, Math.cos(e)), b, Math.sin(e)), up_ = nrm(add(mul(b, -Math.cos(e)), d, Math.sin(e))); kn = add(hp, d, LEN.th); an = add(kn, sd, LEN.sh); toe = nrm(add(mul(up_, Math.cos(pt)), sd, Math.sin(pt)));
+      } else {
+        var T_ = [L[1], L[2], p[s] ? L[3] : L[3] * g], pol = L.length > 4 ? [L[4], L[5], p[s] ? L[6] : L[6] * g] : add(t > .09 && T_[0] > hp[0] - 6 ? [1, .6, 0] : fw, o, .18), r = ik3(hp, T_, LEN.th, LEN.sh, pol); kn = r.m; an = r.e;
+        var fl = nrm([fw[0], 0, fw[2]]); if (Math.abs(fw[1]) > .8) fl = nrm([u[0], 0, u[2]].map(function (v) { return v * (fw[1] > 0 ? -1 : 1); })); toe = nrm(add(add(fl, [0, -.52, 0]), o, .18));
+      }
+      if (p.tt || p['tt' + s]) { var fh = nrm([fw[0], 0, fw[2]]); toe = nrm(Math.abs(fw[1]) > .55 ? [u[0] * .55, -.83, u[2] * .55] : [fh[0] * .6, -.8, fh[2] * .6]); }
+      if (p['toe' + s] || p.toe) toe = nrm(p['toe' + s] || [p.toe[0], p.toe[1], p.toe[2] * g]);
+      leg[s] = { hp: hp, kn: kn, an: an, toe: toe }; low = Math.min(low, an[1] - (p.tt || p['tt' + s] ? 5 : 0));
+    });
+    if (!p.h || p.h[1] === null) { var dy = 6 + (p.j || 0) - low; hip = add(hip, [0, dy, 0]); SD.forEach(function (s) { ['hp', 'kn', 'an'].forEach(function (k) { leg[s][k] = add(leg[s][k], [0, dy, 0]); }); }); }
+    q.hip = hip; q.sho = add(hip, u, 50); SD.forEach(function (s, i) {
+      var g = i ? -1 : 1, l = leg[s], A = p[s === 'R' ? 'r' : 'l'], both = !A, o = mul(rs, g), so = add(q.sho, o, SHOZ), el, wr, r; A = A || p.a || ['a', 2, 7, 10]; q['hp' + s] = l.hp; q['kn' + s] = l.kn; q['an' + s] = l.an; q['toe' + s] = l.toe;
+      if (A[0] === 'a') { var f = A[1] * RAD, a = (A[2] || 0) * RAD, e = (A[3] || 0) * RAD, ro = (A[4] || 0) * RAD, d = add(add(mul(u, -Math.cos(f) * Math.cos(a)), fs, Math.sin(f) * Math.cos(a)), o, Math.sin(a)), b = nrm(perp(add(mul(u, Math.sin(f)), fs, Math.cos(f)), d)), n2 = mul(cross(d, b), g); b = nrm(add(mul(b, Math.cos(ro)), n2, Math.sin(ro))); el = add(so, d, LEN.ua); wr = add(el, add(mul(d, Math.cos(e)), b, Math.sin(e)), LEN.fa); }
+      else { var T_, pol, m = both ? g : 1; if (A[0] === 's') { T_ = add(add(add(q.sho, fs, A[1]), u, A[2]), rs, A[3] * m); pol = A.length > 4 ? add(add(mul(fs, A[4]), u, A[5]), rs, A[6] * m) : add(add(mul(u, -1), fs, -.35), o, .4); } else { T_ = [A[1], A[2], A[3] * m]; pol = A.length > 4 ? [A[4], A[5], A[6] * m] : add(add(mul(u, -.8), fs, -.5), o, .5); } r = ik3(so, T_, LEN.ua, LEN.fa, pol); el = r.m; wr = r.e; }
+      q['so' + s] = so; q['el' + s] = el; q['wr' + s] = wr;
+    });
+    return (p._q = q);
+  }
+  function mvJoints(G, k) {
+    var K = G.T.mv, n = K.length - 1, x = clamp1(k, 0, 1) * n, i = Math.min(Math.floor(x), Math.max(0, n - 1)), w = n ? x - i : 0, a = mvPose(K[i]), b = mvPose(K[Math.min(n, i + 1)]), Q = {}, pa = a.p, pb = b.p, near = w < .5 ? pa : pb, num = function (f) { return (pa[f] || 0) + ((pb[f] || 0) - (pa[f] || 0)) * w; };
+    w = w * w * (3 - 2 * w) * .5 + w * .5;
+    Q.P = { cv: num('cv'), shr2: num('sh'), pro: num('pro'), fist: near.fi === undefined ? .4 : near.fi }; Q.k = k; Q.i = x;
+    var dl = function (u, v) { return nrm(lerp(u, v, w)); }; Q.u = dl(a.u, b.u); Q.rh = nrm(perp(dl(a.rh, b.rh), Q.u)); Q.rs = nrm(dl(a.rs, b.rs)); Q.head = dl(a.head, b.head); Q.hip = lerp(a.hip, b.hip, w); Q.sho = add(Q.hip, Q.u, 50);
+    SD.forEach(function (s, i_) {
+      var g = i_ ? -1 : 1, limb = function (o, m, e, O, l1, l2, tol) { var d1 = dl(sub(a[m], a[o]), sub(b[m], b[o])), d2 = dl(sub(a[e], a[m]), sub(b[e], b[m])), M_ = add(O, d1, l1), E_ = add(M_, d2, l2), T_ = lerp(a[e], b[e], w); if (len(sub(a[e], b[e])) < tol || (a[e][1] < 9 && b[e][1] < 9 && !pb.lift)) { var r = ik3(O, T_, l1, l2, sub(M_, lerp(O, E_, .5))); M_ = r.m; E_ = r.e; } return [M_, E_]; };
+      Q['hp' + s] = add(Q.hip, Q.rh, g * HIPZ); var lg = limb('hp' + s, 'kn' + s, 'an' + s, Q['hp' + s], LEN.th, LEN.sh, 14); Q['kn' + s] = lg[0]; Q['an' + s] = lg[1]; Q['toe' + s] = add(lg[1], dl(a['toe' + s], b['toe' + s]), 13);
+      Q['so' + s] = add(Q.sho, Q.rs, g * SHOZ); var ar = limb('so' + s, 'el' + s, 'wr' + s, Q['so' + s], LEN.ua, LEN.fa, G.T.armIK || 10); Q['el' + s] = ar[0]; Q['wr' + s] = ar[1];
+      Q['open' + s] = near.o || near['o' + s]; Q['flat' + s] = near.fl || near['fl' + s] || (ar[1][1] < 8 && !(G.held && !Q['open' + s]) ? 1 : 0); if (near.wall || near['wall' + s]) Q['wall' + s] = 1; if (G.T.palmBack) Q['back' + s] = 1;
+    });
+    if (near.gb) Q.grab = 1; holdOn(Q, G); return Q;
+  }
+
   /* ---------- joints -> bone matrices ---------- */
   function bone(R, anchorRest, anchorNow, ax, s) {   // rotate (and stretch along ax by s) about a rest point, then move it into place
     var A = R; if (s && Math.abs(s - 1) > 1e-3) { var k = s - 1, S = [0, 1, 2].map(function (j) { return [ax[0] * ax[j] * k + (j === 0 ? 1 : 0), ax[1] * ax[j] * k + (j === 1 ? 1 : 0), ax[2] * ax[j] * k + (j === 2 ? 1 : 0)]; }); A = rmm(R, S); }
@@ -213,7 +259,7 @@ var FIG3 = (function () {
     return [0, 0, mode === 's' ? -z : z];
   }
   function pose(G, k) {
-    var Q = joints(G, k), T = G.T, B = {}, ID = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    var Q = G.T.mv ? mvJoints(G, k) : joints(G, k), T = G.T, B = {}, ID = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
     var pelF = function (u, r) { r = nrm(perp(r, u)); return [cross(u, r), u, r]; };   // columns: forward, up, right
     var tl = len(sub(RJ.uaR, [0, 0, RJ.uaR[2]])), restTor = (RJ.uaR[1] - RJ.root[1]), sT = len(sub(Q.sho, Q.hip)) / restTor;
     var cur = (Q.P.cv === undefined ? G.cv * k : Q.P.cv) * Math.PI / 180, Rp = pelF(Q.u, Q.rh), Rc = pelF(Q.u, Q.rs); if (cur) { Rp = rmm(axang([0, 0, 1], cur), Rp); Rc = rmm(axang([0, 0, 1], -cur), Rc); }
@@ -238,7 +284,7 @@ var FIG3 = (function () {
       B['to' + s] = bone(Rto, RJ['toe' + s], ball_);
       // ---- collar bone lifts as the arm goes up
       var so0 = at(B.ch, RJ['ua' + s]), wr = Q['wr' + s], el = Q['el' + s];
-      var off = sub(so0, Q['so' + s]), aim = nrm(sub(el, Q['so' + s])), el0 = dot(aim, Rc[1]), lift = sst(-.35, 1, el0) * 5.2 + (Q.P.shr2 || 0) * 1.0, fwd = clamp1(dot(aim, Rc[0]), -1, 1) * 1.6;
+      var off = sub(so0, Q['so' + s]), aim = nrm(sub(el, Q['so' + s])), el0 = dot(aim, Rc[1]), lift = sst(-.35, 1, el0) * 5.2 + (Q.P.shr2 || 0) * 1.0, fwd = clamp1(dot(aim, Rc[0]), -1, 1) * 1.6 + (Q.P.pro || 0);
       var so = add(add(so0, Rc[1], lift), Rc[0], fwd); so = add(so, Rc[2], -sg * lift * .45);
       var cl0 = at(B.ch, RJ['cl' + s]), Rcl = rmm(rmin(nrm(sub(so0, cl0)), nrm(sub(so, cl0))), Rc); B['cl' + s] = bone(Rcl, RJ['cl' + s], cl0);
       // ---- arm: keep the wrist where the pose wants it
@@ -253,7 +299,8 @@ var FIG3 = (function () {
       B['fa1' + s] = bone(Rf, RJ['el' + s], el, E.fd, len(sub(wr, el)) / E.fl);
       // ---- hand: palm flat on the floor, or closed around whatever it holds
       var hd, ga, flat = Q['flat' + s] !== undefined ? Q['flat' + s] : (!G.held || (G.o.one && i)) && wr[1] < 14 && !Q.lie && !G.restH && Q.u[1] < .75, fist = 0, Rhd;
-      if (flat) { hd = nrm(perp(Math.abs(fdr[1]) < .4 ? fdr : Q.u, [0, 1, 0])); if (Math.abs(Q.u[1]) > .92) hd = [1, 0, 0]; hd = nrm(add(hd, [0, -.12, 0])); ga = [0, 0, sg]; }
+      if (Q['wall' + s]) { fist = 0; hd = nrm(perp(add(fdr, [0, 1.6, 0]), [Q.wallN || 1, 0, 0])); ga = [0, 0, sg]; }
+      else if (flat) { hd = nrm(perp(Math.abs(fdr[1]) < .4 ? fdr : Q.u, [0, 1, 0])); if (Math.abs(Q.u[1]) > .92) hd = [1, 0, 0]; hd = nrm(add(hd, [0, -.12, 0])); ga = [0, 0, sg]; if (Q['back' + s]) { hd = mul(hd, -1); hd[1] = -.1; ga = [0, 0, -sg]; } }
       else if (G.held && !(G.o.one && i) && !Q['open' + s] || Q.grab || G.bars) { fist = 1; hd = fdr; ga = G.ax ? G.ax(s, fdr, Q, B) : gripAxis(G.o.grip, fdr, s, Q, Q.fv); if (G.wristUp) hd = nrm(add(fdr, G.wristUp, .5)); }
       else { hd = fdr; ga = null; fist = Q.P.fist === undefined ? .4 : Q.P.fist; }
       if (Q['ga' + s]) { fist = 1; ga = Q['ga' + s]; }
@@ -278,7 +325,7 @@ var FIG3 = (function () {
     var T = G.T, L = [], o = G.o, n = G.n, J = Q.J, gR = Q.gripR, gL = Q.gripL, mid = lerp(gR, gL, .5), hR = !(T.fv && T.uni === 'one' && 0), X = T.x3 || {};
     var hands = o.one || (T.uni === 'alt' && Q.P.hand2) ? ['R'] : ['R', 'L'];
     (T.eq || []).forEach(function (q) {
-      var P0 = q.at ? FIG.anchor(J, q.at) : null, h, a, b; if (P0 && !T.fv) P0 = w2(P0, 0);
+      var P0 = q.at && J ? FIG.anchor(J, q.at) : null, h, a, b; if (P0 && !T.fv) P0 = w2(P0, 0);
       switch (q.k) {
         case 'db': case 'dbF': case 'dbL':
           if (q.at === 'hand2') { if (T.uni === 'alt' && !(Q.P.hand2)) return; dumb(L, gL, Q.gaxL); return; }
@@ -300,7 +347,7 @@ var FIG3 = (function () {
             if (o.one) { barbell(L, gR, [0, 0, 1], 9, 40); return; }
             if (/trap bar/.test(n)) { [gR, gL].forEach(function (g) { cyl(L, add(g, [-20, 0, 0]), add(g, [20, 0, 0]), 1.3, C.steel); }); [-20, 20].forEach(function (x) { cyl(L, add(gR, [x, 0, 0]), add(gL, [x, 0, 0]), 1.3, C.steel); }); [1, -1].forEach(function (g) { cyl(L, [mid[0], mid[1], g * Math.abs(gR[2])], [mid[0], mid[1], g * 62], 1.3, C.steel); cyl(L, [mid[0], mid[1], g * 46], [mid[0], mid[1], g * 51], 13, C.dark); }); return; }
             barbell(L, [mid[0], mid[1], 0], [0, 0, 1], Math.max(9.5, (q.r || 10) * 1.32), /curl|ez|skull|tricep|cambered/.test(n) ? 50 : 66); return; }
-          h = add(P0, [q.dx || 0, -(q.dy || 0), 0]);
+          h = add(P0 || [0, 0, 0], [q.dx || 0, -(q.dy || 0), 0]);
           if (q.at === 'trap') { h = Q.barBack ? lerp(gR, gL, .5) : at(Q.B.ch, add(RJ.nk, [-9.5, -5.5, 0])); }
           if (q.at === 'sho') h = mid;
           if (q.at === 'hip') h = add(Q.hip, FRONT(Q), 13);
@@ -330,6 +377,11 @@ var FIG3 = (function () {
       }
     });
     if (G.tilt) slant(L, Q, G); else if (T.top) { if (!/floor/.test(n) && !/plank/.test(n)) bench(L, G, Q); else if (/floor/.test(n)) box(L, [0, .6, 0], [70, .6, 34], C.mat); }
+    if (T.mv) { if (X.gear) X.gear(L, Q, G); return L; }
+    var tie = G.held !== 'bar' && !(T.eq || []).some(function (q) { return q.k === 'plate' && q.at === 'trap'; }) ? '' : /reverse band/.test(n) ? 'up' : /with bands?$/.test(n) ? 'down' : /with chains/.test(n) ? 'chain' : '';   // bands or chains on the ends of a bar
+    if (tie) [47, -47].forEach(function (z) { var y; if (tie === 'up') cyl(L, [mid[0], mid[1], z], [mid[0], 186, z], 1.1, C.band); else if (tie === 'down') cyl(L, [mid[0], mid[1], z], [mid[0], 1, z], 1.1, C.band); else { for (y = mid[1] - 3; y > 1; y -= 8.4) { cyl(L, [mid[0], y, z], [mid[0], Math.max(.8, y - 3.4), z], 2, C.steel); cyl(L, [mid[0], y - 4.2, z], [mid[0], Math.max(.8, y - 7.6), z], 1.3, C.steel); } cyl(L, [mid[0] - 12, 1.2, z], [mid[0] + 12, 1.2, z], 1.9, C.steel); } });
+    if (/from blocks|^rack pull/.test(n)) { if (G.blk === undefined) { G.blk = 0; var q0 = pose(G, 0); G.blk = [(q0.gripR[0] + q0.gripL[0]) / 2, (q0.gripR[1] + q0.gripL[1]) / 2 - 13.5]; } if (G.blk && G.blk[1] > 3) [59, -59].forEach(function (z) { box(L, [G.blk[0], G.blk[1] / 2, z], [18, G.blk[1] / 2, 9], C.box || C.dark); }); }
+    if (/treadmill/.test(n)) { box(L, [4, .5, 0], [66, .5, 21], C.dark); [21, -21].forEach(function (z) { cyl(L, [62, 0, z], [54, 98, z], 2, C.post); cyl(L, [54, 88, z], [18, 84, z], 1.5, C.post); }); box(L, [53, 104, 0], [2, 9, 21], C.dark); }
     if (G.drop) box(L, [0, .6, 0], [92, .6, 34], C.mat);
     if (/\bdips?\b/.test(n) && !/bench/.test(n)) [['R', 1], ['L', -1]].forEach(function (q) { var g = Q['grip' + q[0]]; if (/ring/.test(n)) { cyl(L, add(g, [0, 1, 0]), [g[0], g[1] + 90, g[2]], .6, C.band); cyl(L, add(g, [-6, 0, 0]), add(g, [6, 0, 0]), 1.6, C.box); return; } cyl(L, [g[0] - 26, g[1], g[2]], [g[0] + 26, g[1], g[2]], 1.7, C.steel); [-26, 26].forEach(function (x) { cyl(L, [g[0] + x, g[1], g[2]], [g[0] + x, G.floor || 0, g[2]], 2, C.post); }); });
     if (/hanging|dead hang/.test(n) && !T.fv) { cyl(L, [mid[0], mid[1], -46], [mid[0], mid[1], 46], 1.5, C.steel); [46, -46].forEach(function (z) { cyl(L, [mid[0], mid[1], z], [mid[0], mid[1] + 26, z], 1.6, C.post); }); }
@@ -382,9 +434,12 @@ var FIG3 = (function () {
   var ready = {};
   function setup(ex) {
     if (ready[ex.n] !== undefined) return ready[ex.n];
-    var T = FIG.forEx(ex); if (!T) return (ready[ex.n] = null);
-    if (typeof X3 !== 'undefined') { var x = X3(ex, T); if (x) { var T2 = {}; for (var k in T) if (k !== '_JA' && k !== '_JA3') T2[k] = T[k]; for (var j in x) T2[j] = x[j]; T = T2; } }
-    var n = lower(ex), o = info(ex, T), G = { T: T, o: o, n: n, ex: ex, held: heldKind(T), dumb: dumb, box: box, cyl: cyl, ball: ball, C: C, at: at, barbell: barbell, kbell: kbell, tower: tower }, X = T.x3 || {};
+    var real = ex, mv = typeof MV3 !== 'undefined' && MV3[ex.n], T;
+    if (mv && mv.like) { var ox = BYNAME[mv.like]; ex = {}; for (var kk in ox) ex[kk] = ox[kk]; ex.pm = real.pm; ex.s = real.s; ex.p = real.p; mv = mv.also || null; }
+    if (mv && mv.K) { T = { mv: mv.K, K: mv.K.length > 2 ? mv.K : null, eq: mv.eq || [], A: {}, B: {}, cap: mv.cap, x3: { gear: mv.g, view: mv.v || [40, 12], grip: mv.grip, hz: mv.hz === undefined ? 20 : mv.hz, bars: false, rest: null, cv: 0 }, uni: null, armIK: mv.armIK, palmBack: mv.palmBack, still: mv.still, capk: mv.capk, loop: mv.loop, once: mv.once !== undefined ? mv.once : !!(mv.g && mv.g.toss) || (mv.K.some(function (p) { return p.lift; }) && Math.abs(mv.K[mv.K.length - 1].h[0] - mv.K[0].h[0]) > 40) }; }
+    else T = FIG.forEx(ex); if (!T) return (ready[real.n] = null);
+    if (typeof X3 !== 'undefined' && !T.mv) { var x = X3(ex, T); if (x) { var T2 = {}; for (var k in T) if (k !== '_JA' && k !== '_JA3') T2[k] = T[k]; for (var j in x) T2[j] = x[j]; T = T2; } }
+    var n = lower(ex), o = info(ex, T), G = { T: T, o: o, n: n, ex: ex, held: heldKind(T), dumb: dumb, box: box, cyl: cyl, ball: ball, C: C, at: at, barbell: barbell, kbell: kbell, tower: tower, plank: null }, X = T.x3 || {};
     G.mach = ex.q === 'machine' && !/smith|t-bar/.test(n); G.hz = gearHandZ(o, T, ex, G.held);
     G.stance = /sumo|plie|wide stance/.test(n) ? 17 : /squat|deadlift|swing|clean|snatch|thruster|leg press/.test(n) ? 7 : /narrow/.test(n) ? -3 : 1.5;
     G.lieY = /floor/.test(n) ? 13 : 30; if (T.prone) G.lieY = /plank/.test(n) ? 30 : 44;
@@ -392,15 +447,16 @@ var FIG3 = (function () {
     if (o.both) { G.dbUp = X.dbUp || (/goblet|good morning|box jump|kneeling squat|sit-up|waiter/.test(n) ? [/waiter/.test(n) ? [5, -7, 0] : [1.5, 1, 0], [0, 1, 0]] : /wall sit/.test(n) ? [[4, 0, 0], [0, 0, 1]] : /pullover/.test(n) ? null : /triceps/.test(n) ? null : null); o.grip = 'n'; }
     G.cv = X.cv !== undefined ? X.cv : /crunch/.test(n) && !/reverse|machine/.test(n) ? 26 : /sit-?up/.test(n) ? 14 : 0;
     G.restH = X.rest !== undefined ? X.rest : G.held || T.fv && !/thigh/.test(n) ? null : /leg extension|seated.*(hamstring|leg) curl|leg press|calf press|thigh (ab|ad)ductor|pendulum|hack squat/.test(n) && !/barbell/.test(n) ? 'seat' : /wall sit/.test(n) && !o.both ? 'side' : /seated.*calf|seated one-leg/.test(n) ? 'thigh' : null;
-    G.drop = /floor press|floor.*(press|skull)/.test(n) && !T.top && T.A.hip && T.A.hip[1] < 156 ? 15 : 0;
+    G.drop = !T.mv && /floor press|floor.*(press|skull)/.test(n) && !T.top && T.A.hip && T.A.hip[1] < 156 ? 15 : 0;
     G.hug = o.both && /goblet|good morning|box jump|kneeling squat|sit-up$/.test(n) && !/press/.test(n);
     if (T.fv && hasEq(T, /^plateMid|^dbMid/) && /goblet|lateral lunge/.test(n)) G.hug = true;
-    if (n === 'goblet squat') G.hug = true;
+    if (n === 'goblet squat' && !T.mv) G.hug = true;
     var flat = T.top && !T.prone || !T.fv && T.A.hip && Math.abs((T.A.t || 0) + 90) < 9 && Math.abs((T.B.t || 0) + 90) < 40;
-    G.tilt = /decline/.test(n) && (flat || /crunch|sit-?up/.test(n)) && !/push/.test(n) ? -17 : /incline/.test(n) && flat && !/push/.test(n) ? 32 : 0;
-    G.kneel = /kneeling/.test(n) && !/half|kneeling squat|jump/.test(n) && (T.A.stand || T.fv);
-    G.oneLeg = /(single|one)[- ]leg/.test(n) && !P2leg(T) ? /calf raise/.test(n) && !/seated/.test(n) ? 'back' : /extension|leg press|seated/.test(n) ? 'still' : /bridge|hip thrust/.test(n) ? 'line' : null : null;
-    G.box_ = /box squat|squat to a bench|chair squat/.test(n);
+    G.tilt = T.mv ? 0 : /decline/.test(n) && (flat || /crunch|sit-?up/.test(n)) && !/push/.test(n) ? -17 : /incline/.test(n) && flat && !/push/.test(n) ? 32 : 0;
+    if (T.mv) { o.one = !!mv.one; o.both = false; G.held = mv.held || heldKind(T); G.hug = false; G.mach = false; }
+    G.kneel = !T.mv && /kneeling/.test(n) && !/half|kneeling squat|jump/.test(n) && (T.A.stand || T.fv);
+    G.oneLeg = !T.mv && /(single|one)[- ]leg/.test(n) && !P2leg(T) ? /calf raise/.test(n) && !/seated/.test(n) ? 'back' : /extension|leg press|seated/.test(n) ? 'still' : /bridge|hip thrust/.test(n) ? 'line' : null : null;
+    G.box_ = !T.mv && /box squat|squat to a bench|chair squat/.test(n);
     
     if (X.ax) G.ax = X.ax; else if (T.fv && /pull|chin|press|upright|shrug/.test(n) && o.grip !== 'n') G.ax = null;
     // the most bent moment of each arm tells us which way a straight arm's elbow points
@@ -410,7 +466,8 @@ var FIG3 = (function () {
     G.pts = []; for (i = 0; i <= 4; i++) { var Q = pose(G, i / 4); outline(Q, gear(G, Q)).forEach(function (p) { G.pts.push(p); }); }
     G.floor = 0; if (T.noFloor) { var lo = 1e9; G.pts.forEach(function (p) { lo = Math.min(lo, p[1]); }); G.floor = Math.min(0, lo - 12); }
     G.view = X.view || (G.hug || /kettlebell deadlift|sumo|swing|wall|tibialis|reverse calf/.test(n) ? [T.fv ? 62 : 36, 10] : view(G)); G.mus = muscles(ex);
-    return (ready[ex.n] = G);
+    if (mv && !mv.K) { if (mv.v) G.view = mv.v; if (mv.cap) T.cap = mv.cap; }
+    return (ready[real.n] = G);
   }
   function P2leg(T) { return T.fv || T.A.ank2 || T.A.th2 !== undefined; }
   function outline(Q, L) {
@@ -544,7 +601,7 @@ var FIG3 = (function () {
     }
     busy = queue.length > 0; if (busy) (window.requestAnimationFrame || setTimeout)(flush);
   }
-  function still(G) { return G.T.K ? (G.T.K.length > 3 ? 1 / (G.T.K.length - 1) : .5) : .85; }
+  function still(G) { return G.T.still !== undefined ? G.T.still : G.T.K ? (G.T.K.length > 3 ? 1 / (G.T.K.length - 1) : .5) : .85; }
   function scan(root) {   // draw the small pictures as they come into view
     if (dead) return; var l = root.querySelectorAll ? root.querySelectorAll('canvas[data-f3]') : []; if (root.matches && root.matches('canvas[data-f3]')) l = [root];
     if (watch === null) watch = window.IntersectionObserver ? new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { watch.unobserve(e.target); queue.push(e.target); } }); if (queue.length && !busy) { busy = true; requestAnimationFrame(flush); } }, { rootMargin: '300px' }) : false;
@@ -557,16 +614,17 @@ var FIG3 = (function () {
   function steps(ex) {
     var G = setup(ex); if (!G) return []; if (G.steps) return G.steps; var T = G.T, n = G.n, out;
     var cap = T.cap || (typeof CAP3 !== 'undefined' && CAP3[n]) || null, K = T.K && cap ? T.K.length : 0;
-    if (cap && T.capk) out = cap.map(function (c, i) { return { k: T.capk[i], c: c }; });
+    if (cap && (T.mv || cap.length === 1)) out = cap.length === 1 ? [{ k: 1, c: cap[0] }] : cap.map(function (c, i) { return { k: T.capk ? T.capk[i] : i / (cap.length - 1), c: c }; });
+    else if (cap && T.capk) out = cap.map(function (c, i) { return { k: T.capk[i], c: c }; });
     else if (cap && K === cap.length) out = cap.map(function (c, i) { return { k: i / (K - 1), c: c }; });
     else {
-      var a = pose(G, 0), b = pose(G, 1), hg = function (Q) { return (Q.gripR[1] + (G.o.one ? Q.gripR[1] : Q.gripL[1])) / 2; }, dh = b.hip[1] - a.hip[1], dg = hg(b) - hg(a), hold = isTimed(ex);
+      if (T.mv && !cap) cap = null; var a = pose(G, 0), b = pose(G, 1), hg = function (Q) { return (Q.gripR[1] + (G.o.one ? Q.gripR[1] : Q.gripL[1])) / 2; }, dh = b.hip[1] - a.hip[1], dg = hg(b) - hg(a), hold = isTimed(ex);
       if (hold && Math.abs(dh) < 6 && Math.abs(dg) < 6) out = [{ k: .5, c: 'Hold this position' }];
       else {
         var hips = Math.abs(dh) > 7 && !/pull-?up|chin/.test(n), d = hips ? dh : Math.abs(dg) > 9 ? dg : 0, la = d ? (d > 0 ? 'Down' : 'Up') : 'Start', lb = d ? (d > 0 ? 'Up' : 'Down') : 'Finish';
         out = [{ k: 0, c: cap ? cap[0] : la }, { k: 1, c: cap ? cap[1] : lb }];
         if (!cap && d > 0 && (/romanian|stiff|good morning/.test(n) || hips && /squat|lunge|jump|press|thruster/.test(n)) && !/clean|snatch/.test(n)) out.reverse();
-        if (!cap && /walk|run|jog|carry|bear crawl|flutter/.test(n)) out = [];
+        if (!cap && /walk|\brun|jog|carry|bear crawl|flutter/.test(n)) out = [];
       }
     }
     return (G.steps = out);
@@ -590,10 +648,11 @@ var FIG3 = (function () {
     var slow = G.T.K ? Math.min(1, 2 / (G.T.K.length - 1)) : 1;
     function loop() {
       if (!c.isConnected) return; var now = Date.now();
-      if (now - last > 30) { last = now; var k; if (hold !== null) k = hold; else if (calm) k = Math.floor((now - t0) / 1500) % 2; else k = FIG.cycle((now - t0) * slow); if (hold === null || dirty || drag) { blit(c, G, k, vw); dirty = false; } }
+      if (now - last > 30) { last = now; var k; if (hold !== null) k = hold; else if (calm) k = Math.floor((now - t0) / 1500) % 2; else if (G.T.loop) k = (now - t0) % G.T.loop / G.T.loop; else if (G.T.once) { var ms = 750 * (G.T.mv.length - 1); k = Math.max(0, Math.min(1, ((now - t0) % (ms + 1600) - 500) / ms)); } else k = FIG.cycle((now - t0) * slow); if (hold === null || dirty || drag) { blit(c, G, k, vw); dirty = false; } }
       requestAnimationFrame(loop);
     }
     loop(); return { hold: function (k) { hold = hold === k ? null : k; dirty = true; t0 = Date.now(); return hold !== null; } };
   }
-  return { thumb: thumb, live: live, steps: steps, drawSteps: drawSteps, scan: scan, ok: init, setup: setup, pose: pose, render: render, blit: blit, project: project, dead: function () { return dead; } };
+  function has(ex) { return !!(FIG.forEx(ex) || (typeof MV3 !== 'undefined' && MV3[ex.n])); }
+  return { has: has, thumb: thumb, live: live, steps: steps, drawSteps: drawSteps, scan: scan, ok: init, setup: setup, pose: pose, render: render, blit: blit, project: project, dead: function () { return dead; } };
 })();

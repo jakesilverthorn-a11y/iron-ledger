@@ -552,7 +552,7 @@ html.shell #tabs, html.shell .rest-pill { translate: none; }
 .turnhint { position: absolute; right: 8px; bottom: 8px; padding: 3px 8px; border-radius: 99px; background: rgba(20,22,26,.62); color: #fff; font-size: 12px; pointer-events: none; }
 .steps3 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .steps3.n3 { grid-template-columns: 1fr 1fr 1fr; }
-.steps3.n6 { grid-template-columns: 1fr 1fr 1fr; }
+.steps3.n5, .steps3.n6 { grid-template-columns: 1fr 1fr 1fr; }
 .step3 { position: relative; display: flex; flex-direction: column; text-align: left; border-radius: 10px; overflow: hidden; background: var(--surface); border: 2px solid var(--line); padding: 0; color: var(--fg); }
 .step3 canvas { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; }
 .step3.on { border-color: var(--accent); }

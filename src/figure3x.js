@@ -20,7 +20,7 @@ function X3(ex, T) {
   }
   if (/russian twist|plate twist/.test(n)) {   // sitting on the floor, leaning back, turning side to side
     var rt = { hip: [140, 164], ank: [196, 160], kb: 1, ft: 100, t: -30, hd: 14, hand: [166, 142], eb: 1, hand2: [166, 142], eb2: 1 };
-    var L_ = P(rt, { tw: 38, hzR: 22, hzL: 12 }), R_ = P(rt, { tw: -38, hzR: -12, hzL: -22 }), C_ = P(rt, { hand: [178, 136], hand2: [178, 136], tw: 0, hzR: 5, hzL: -5 }), w = /dumbbell/.test(n) ? 'db' : /plate/.test(n) ? 'pl' : ex.q === 'medicine ball' || /ball/.test(n) ? 'ball' : null;
+    var L_ = P(rt, { tw: -38, hzR: 22, hzL: 12 }), R_ = P(rt, { tw: 38, hzR: -12, hzL: -22 }), C_ = P(rt, { hand: [178, 136], hand2: [178, 136], tw: 0, hzR: 5, hzL: -5 }), w = /dumbbell/.test(n) ? 'db' : /plate/.test(n) ? 'pl' : ex.q === 'medicine ball' || /ball/.test(n) ? 'ball' : null;
     return { fv: 0, K: [L_, C_, R_], A: L_, B: R_, eq: [], uni: null, cap: ['Lean back and turn to one side.', 'Come through the middle, chest up.', 'Turn to the other side. Your chest turns, not just your arms.'],
       x3: { view: [56, 14], fix: function (Q) { Q.grab = 1; }, gear: function (L, Q, G) { var c = [0, 1, 2].map(function (i) { return (Q.gripR[i] + Q.gripL[i]) / 2; }), ax = [Q.gripR[0] - Q.gripL[0], Q.gripR[1] - Q.gripL[1], Q.gripR[2] - Q.gripL[2]]; G.box(L, [6, .6, 0], [64, .6, 32], G.C.mat); if (w === 'db') G.dumb(L, c, ax, 1.05); else if (w === 'pl') G.cyl(L, [c[0] - 1.6, c[1], c[2]], [c[0] + 1.6, c[1], c[2]], 11, G.C.plate); else if (w) G.ball(L, c, 9, G.C.ball); } } };
   }
@@ -114,5 +114,46 @@ var CAP3 = {
   'goblet cossack squat': ['Feet very wide, dumbbell at your chest.', 'Sit over one foot, other leg straight. Then the other side.'],
   'half-kneeling dumbbell press': ['One knee down, dumbbell at your shoulder.', 'Press straight up, glute tight.'],
   'b-stance dumbbell romanian deadlift': ['Most of your weight on the front leg.', 'Push your hips back, dumbbells down your front leg.'],
-  'dumbbell seal row': ['Chest on a raised bench, arms hanging.', 'Row your elbows past your body.']
+  'dumbbell seal row': ['Chest on a raised bench, arms hanging.', 'Row your elbows past your body.'],
+  'ab crunch machine': ['Sit tall, hands on the handles.', 'Curl your ribs down toward your hips, then return slowly.'],
+  'cable seated crunch': ['Sit facing away from a high pulley, rope by your head.', 'Curl your ribs down toward your hips.'],
+  'cable crunch': ['Kneel below a high pulley, rope by your ears.', 'Curl your elbows toward your thighs. Hips stay still.'],
+  'rope crunch': ['Kneel below a high pulley, rope by your ears.', 'Curl your elbows toward your thighs. Hips stay still.'],
+  'standing rope crunch': ['Stand at a high pulley, rope by your ears.', 'Curl your ribs down toward your hips.'],
+  'barbell walking lunge': ['Stand tall and step one foot forward.', 'Lower your back knee toward the floor, then push up into the next step.'],
+  'bodyweight walking lunge': ['Stand tall and step one foot forward.', 'Lower your back knee toward the floor, then push up into the next step.'],
+  'dumbbell walking lunge': ['Stand tall and step one foot forward.', 'Lower your back knee toward the floor, then push up into the next step.'],
+  'bear crawl': ['Hands and feet on the floor, knees just off it.', 'Move the opposite hand and foot together. Keep your hips low.'],
+  'flutter kicks': ['On your back, legs straight and just off the floor.', 'Kick up and down in small, quick beats.'],
+  'jogging, treadmill': ['Easy pace, short light steps, eyes ahead.'],
+  'running': ['Lean slightly forward, land under your hips, arms relaxed.'],
+  'running, treadmill': ['Lean slightly forward, land under your hips. Do not hold the rails.'],
+  'trail running/walking': ['Short steps, eyes a few feet ahead, arms out a little for balance.'],
+  'walking': ['Stand tall, swing your arms, roll from heel to toe.'],
+  'walking, treadmill': ['Stand tall, swing your arms, roll from heel to toe.'],
+  'dumbbell farmer\'s carry': ['A dumbbell in each hand, shoulders back. Walk tall with short steps.'],
+  'suitcase carry': ['One dumbbell at your side. Walk tall without leaning toward it, then swap hands.'],
+  'goblet carry': ['Hold one dumbbell at your chest, elbows in. Walk tall with short steps.'],
+  'overhead dumbbell carry': ['Dumbbells locked out overhead, ribs down. Walk slowly.'],
+  'dead hang': ['Hang with straight arms, shoulders pulled slightly down. Breathe.'],
+  'wall sit': ['Back flat on the wall, thighs level with the floor. Hold.'],
+  'dumbbell wall sit': ['Back flat on the wall, thighs level, dumbbells at your sides. Hold.'],
+  'hollow body hold': ['Lower back pressed down, arms and legs long and just off the floor. Hold.'],
+  'l-sit': ['Arms locked, legs straight out in front. Hold.'],
+  'plank': ['Elbows under your shoulders, body in a straight line, stomach tight. Hold.'],
+  'cross-body crunch': ['On your back, knees bent, hands by your head.', 'Curl up and bring one elbow toward the opposite knee. Switch sides.'],
+  'oblique crunches': ['Lie with your hands by your head.', 'Curl up toward one side. Do all reps, then switch.'],
+  'oblique crunches - on the floor': ['Lie with your hands by your head.', 'Curl up toward one side. Do all reps, then switch.'],
+  'decline oblique crunch': ['Feet hooked on a decline bench, hands by your head.', 'Curl up, one elbow toward the opposite knee. Switch sides.'],
+  'crunch - hands overhead': ['On your back, knees bent, arms straight past your head.', 'Curl your shoulders up, arms staying in line with your head.'],
+  'crunch - legs on exercise ball': ['On your back, lower legs resting on a ball.', 'Curl your shoulders off the floor.'],
+  'crunches': ['On your back, knees bent, hands by your head.', 'Curl your shoulders off the floor. Lower back stays down.'],
+  'decline crunch': ['Feet hooked on a decline bench, hands by your head.', 'Curl your shoulders off the bench.'],
+  'exercise ball crunch': ['Lower back on a ball, feet flat.', 'Curl your ribs toward your hips. Keep the ball still.'],
+  'tuck crunch': ['On your back, knees bent and lifted.', 'Curl your shoulders up toward your knees.'],
+  'weighted crunches': ['On your back, knees bent, weight at your chest.', 'Curl your shoulders off the floor.'],
+  'reverse crunch': ['On your back, knees over your hips.', 'Curl your hips off the floor, knees toward your chest.'],
+  'decline reverse crunch': ['On a decline bench, hold on behind your head.', 'Curl your hips off the bench, knees toward your chest.'],
+  'cable reverse crunch': ['On your back, cable cuff on your ankles, knees over your hips.', 'Curl your hips off the floor, knees toward your chest.'],
+  'suspended reverse crunch': ['Push-up position, feet in the straps.', 'Pull your knees toward your chest, then straighten.']
 };
