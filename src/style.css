@@ -545,3 +545,16 @@ html.shell #tabs, html.shell .rest-pill { translate: none; }
 .pgmax .note { margin: 0; white-space: nowrap; }
 .pgper { font-size: 13px; color: var(--muted); margin-top: 3px; }
 .pgper b { color: var(--accent-ink); font-weight: 600; }
+
+/* 3D figure */
+.demo canvas { display: block; width: 100%; height: 100%; }
+.live3 canvas { cursor: grab; touch-action: pan-y; }
+.turnhint { position: absolute; right: 8px; bottom: 8px; padding: 3px 8px; border-radius: 99px; background: rgba(20,22,26,.62); color: #fff; font-size: 12px; pointer-events: none; }
+.steps3 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.steps3.n3 { grid-template-columns: 1fr 1fr 1fr; }
+.steps3.n6 { grid-template-columns: 1fr 1fr 1fr; }
+.step3 { position: relative; display: flex; flex-direction: column; text-align: left; border-radius: 10px; overflow: hidden; background: var(--surface); border: 2px solid var(--line); padding: 0; color: var(--fg); }
+.step3 canvas { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; }
+.step3.on { border-color: var(--accent); }
+.s3n { position: absolute; top: 5px; left: 5px; width: 21px; height: 21px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 13px; line-height: 21px; text-align: center; }
+.s3c { padding: 6px 8px 8px; font-size: 13.5px; line-height: 1.3; }

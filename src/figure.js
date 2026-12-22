@@ -493,7 +493,7 @@ var FIG = (function () {
     return { A: pose(24, 182), B: pose(4, 182), eq: [], hl: [['to', .85, 9, 10, 7]] };
   };
   B.bentRow = function (o) {
-    var base = { stand: 1, ax: 126, th: 24, sh: -18, t: 58, hd: -30 };
+    var base = { stand: 1, ax: 130, th: 34, sh: -12, t: 62, hd: -34 };
     var eq = o.h === 'db' ? [{ k: 'db', at: 'hand', rot: 90 }] : [{ k: 'plate', at: 'hand', r: 11 }];
     return { A: X(base, { ua: 2, fa: 2 }), B: X(base, { ua: -82, fa: 4 }), eq: eq, hl: [['to', .66, -11, 11, 7]] };
   };
@@ -527,11 +527,11 @@ var FIG = (function () {
     return { A: Ap, B: Bp, eq: eq, hl: [['th', .5, 9, 14, 8], ['hip', 0, -4, 9, 9]] };
   };
   B.deadlift = function (o) {
-    var Ap = { stand: 1, ax: 140, th: 66, sh: -22, t: 52, hd: -28, hs: [8, 52], eb: -1 }, Bp = { stand: 1, ax: 140, th: 2, sh: 0, t: 3, hd: -2, hs: [4, 52], eb: -1 };
+    var Ap = { stand: 1, ax: 140, th: 66, sh: -20, t: 52, hd: -28, hs: [-6, 51], eb: -1 }, Bp = { stand: 1, ax: 140, th: 2, sh: 0, t: 3, hd: -2, hs: [4, 52], eb: -1 };
     return { A: Ap, B: Bp, eq: [o && o.h === 'kb' ? { k: 'kb', at: 'hand' } : { k: 'plate', at: 'hand', r: 11 }], hl: [['hip', 0, -3, 9, 9], ['th', .5, -9, 12, 7]] };
   };
   B.rdl = function (o) {
-    var Ap = { stand: 1, ax: 140, th: 22, sh: -10, t: 78, hd: -50, hs: [6, 50], eb: -1 }, Bp = { stand: 1, ax: 140, th: 2, sh: 0, t: 3, hd: -2, hs: [4, 50], eb: -1 };
+    var Ap = { stand: 1, ax: 140, th: 28, sh: 1, t: 68, hd: -40, hs: [-11, 50], eb: -1 }, Bp = { stand: 1, ax: 140, th: 2, sh: 0, t: 3, hd: -2, hs: [4, 50], eb: -1 };
     var eq = o.h === 'db' ? [{ k: 'db', at: 'hand', rot: 90 }] : [{ k: 'plate', at: 'hand', r: 9 }];
     if (o.gm) { Ap.hs = Bp.hs = [-13, -1]; eq = [{ k: 'plate', at: 'trap', r: 9 }]; Ap.hd = -60; }
     return { A: Ap, B: Bp, eq: eq, hl: [['th', .5, -9, 12, 7], ['hip', 0, -3, 9, 9]] };
@@ -541,7 +541,7 @@ var FIG = (function () {
     var legs = { ank: [188, FY - 6], kb: 1, ft: 70 }, Ap, Bp, eq = [];
     if (o.floor) {   // glute bridge: shoulders stay on the floor
       Ap = X(legs, { hip: [130, 164], t: torsoTo([130, 164], [80, 166]), ua: 90, fa: 90, hd: -6 });
-      Bp = X(legs, { hip: [130, 128], t: torsoTo([130, 128], [92, 160]), ua: 60, fa: 75, hd: -30 });
+      Bp = X(legs, { hip: [132, 138], t: torsoTo([132, 138], [90, 163]), ua: 70, fa: 84, hd: -88 - torsoTo([132, 138], [90, 163]) });
       if (o.one) { Ap.th2 = Bp.th2 = 160; Ap.sh2 = Bp.sh2 = 175; }
       if (o.h === 'bar') eq.push({ k: 'plate', at: 'hip', dy: -12, r: 9 });
       if (o.h === 'db') eq.push({ k: 'db', at: 'hip', dy: -10 });
@@ -591,9 +591,8 @@ var FIG = (function () {
     return { noFloor: 1, sc: .78, pv: [150, 26], A: Aq, B: Bq, eq: [{ k: 'line', a: [100, 26], b: [200, 26], w: 5, c: 'bar', back: 1 }, { k: 'line', a: [100, 26], b: [100, 0], w: 4, c: 'cab', back: 1 }, { k: 'line', a: [200, 26], b: [200, 0], w: 4, c: 'cab', back: 1 }], hl: [['to', .2, 10, 9, 7]] };
   };
   B.cablecrunch = function () {
-    var kn = { hip: [140, 140], ank: [100, FY - 5], kb: -1, toe: 1 };
     var eq = [{ k: 'rect', x: 250, y: 20, w: 26, h: 100, r: 3, c: 'pad', back: 1 }, { k: 'cable', at: 'hand', to: [244, 24] }];
-    return { A: X(kn, { t: 14, hh: [4, 4], eb: 1, hd: 0 }), B: X(kn, { hip: [134, 142], t: 64, hh: [2, 10], eb: 1, hd: 38 }), eq: eq, hl: [['to', .3, 10, 10, 7]], noFront: 1 };
+    return { A: kneel([146, FY - 8], 14, 12, { hh: [4, 4], eb: 1, hd: 0 }), B: kneel([146, FY - 8], 30, 66, { hh: [2, 10], eb: 1, hd: 38 }), eq: eq, hl: [['to', .3, 10, 10, 7]], noFront: 1 };
   };
   B.plank = function (o) {
     function pose(d) { return { ank: [58, FY - 10], toe: 1, th: -79 - d, sh: -79 - d, t: 79 + d, hd: 10, ua: 2, fa: 90, ft: 40 }; }
@@ -802,12 +801,12 @@ var FIG = (function () {
     return { A: X(b, { hip: [150, 166], th: 180, sh: 95 }), B: X(b, { hip: [146, 160], t: -100, th: 220, sh: 150 }), eq: [{ k: 'rect', x: 40, y: FY - 4, w: 220, h: 4, r: 2, c: 'pad', back: 1 }], hl: [['to', .2, 10, 9, 7]], noFront: 1 };
   };
   B.hollow = function () {
-    var b = { hip: [150, 166], t: -74, hd: -4, ua: -118, fa: -116, th: 74, sh: 76 };
-    return { A: b, B: X(b, { th: 72, sh: 74, t: -73 }), eq: [{ k: 'rect', x: 30, y: FY - 4, w: 240, h: 4, r: 2, c: 'pad', back: 1 }], hl: [['to', .2, 10, 9, 7]], noFront: 1 };
+    var b = { hip: [150, 166], t: -74, hd: -4, ua: -118, fa: -116, th: 106, sh: 104 };
+    return { A: b, B: X(b, { th: 108, sh: 106, t: -73 }), eq: [{ k: 'rect', x: 30, y: FY - 4, w: 240, h: 4, r: 2, c: 'pad', back: 1 }], hl: [['to', .2, 10, 9, 7]], noFront: 1 };
   };
   B.flutter = function () {
     var b = { hip: [150, 166], t: -90, ua: 90, fa: 90, hd: -6 };
-    return { A: X(b, { th: 70, sh: 70, th2: 84, sh2: 84 }), B: X(b, { th: 84, sh: 84, th2: 70, sh2: 70 }), eq: [{ k: 'rect', x: 40, y: FY - 4, w: 220, h: 4, r: 2, c: 'pad', back: 1 }], hl: [['to', .2, 10, 9, 7]], noFront: 1 };
+    return { A: X(b, { th: 114, sh: 112, th2: 97, sh2: 97 }), B: X(b, { th: 97, sh: 97, th2: 114, sh2: 112 }), eq: [{ k: 'rect', x: 40, y: FY - 4, w: 220, h: 4, r: 2, c: 'pad', back: 1 }], hl: [['to', .2, 10, 9, 7]], noFront: 1 };
   };
   B.dragonflag = function () {
     var S = [104, 156];
@@ -1006,7 +1005,7 @@ var FIG = (function () {
   var FLOORL = { hip: [186, 164], ank: [222, FY - 6], kb: 1, ft: 70, t: -90 };
   function side(A, Bp, eq, hl, more) { return X({ A: A, B: Bp, eq: eq, hl: hl, noFront: 1 }, more || {}); }
   var XD = {
-    altbench: function () { var T = B.bench({ h: 'db' }); return X(T, { A: T.B, B: T.A }); },
+    altbench: function () { var T = B.bench({ h: 'db' }); return X(T, { A: T.B, B: T.A, uni: 'alt' }); },
     upfly: function () { return { fv: 1, A: { hdl: [116, 94], hdr: [184, 94], af: 1 }, B: { hdl: [144, 50], hdr: [156, 50], af: .52 }, eq: [{ k: 'dbF' }], hl: ['chest'] }; },
     defpush: function () {
       function p(b) { var r = 90 - b; return { ank: [58, FY - 10], toe: 1, th: -r, sh: -r, t: r, hd: 14, hand: [180, FY - 14], eb: -1, ft: 40 }; }
@@ -1016,7 +1015,7 @@ var FIG = (function () {
     floorfly: function () { return { fv: 1, top: 1, sc: 1.05, A: { ual: -86, fal: -100, uar: 86, far: 100, af: 1 }, B: { ual: -14, fal: 30, uar: 14, far: -30, af: .34 }, eq: [{ k: 'rect', x: 92, y: 6, w: 116, h: 186, r: 8, c: 'pad', back: 1 }, { k: 'dbF' }], hl: ['chest'] }; },
     seal: function () {
       var b = { hip: [120, 102], t: 90, hd: -8, th: -90, sh: -91, ft: -60 };
-      return side(X(b, { ua: 0, fa: 0 }), X(b, { ua: -78, fa: 4 }), [{ k: 'rect', x: 44, y: 111, w: 122, h: 9, r: 4, c: 'pad', back: 1 }, { k: 'rect', x: 64, y: 120, w: 6, h: 42, r: 1, c: 'bar', back: 1 }, { k: 'rect', x: 140, y: 120, w: 6, h: 42, r: 1, c: 'bar', back: 1 }, { k: 'rect', x: 54, y: 162, w: 26, h: 16, r: 2, c: 'post', back: 1 }, { k: 'rect', x: 130, y: 162, w: 26, h: 16, r: 2, c: 'post', back: 1 }, DBV], HB);
+      return side(X(b, { ua: 0, fa: 0 }), X(b, { ua: -78, fa: 4 }), [{ k: 'rect', x: 44, y: 111, w: 122, h: 9, r: 4, c: 'pad', back: 1 }, { k: 'rect', x: 64, y: 120, w: 6, h: 42, r: 1, c: 'bar', back: 1 }, { k: 'rect', x: 112, y: 120, w: 6, h: 42, r: 1, c: 'bar', back: 1 }, { k: 'rect', x: 54, y: 162, w: 26, h: 16, r: 2, c: 'post', back: 1 }, { k: 'rect', x: 102, y: 162, w: 26, h: 16, r: 2, c: 'post', back: 1 }, DBV], HB);
     },
     deadstop: function () {
       var b = { stand: 1, ax: 146, th: 50, sh: -22, t: 84, hd: -30, ank2: [108, FY - 8], kb2: 1, toe2: 1, hand2: [156, 128] };
@@ -1031,7 +1030,7 @@ var FIG = (function () {
       return side(X(b, { hand: [184, FY - 14] }), X(b, { hand: [152, 128], eb: -1 }), [{ k: 'db', at: [180, FY - 7], rot: 0 }, DBH], HB, { uni: 'alt' });
     },
     rdlrow: function () {
-      var st = { stand: 1, ax: 140, th: 2, sh: 0, t: 3, hd: -2, hs: [6, 50], eb: -1 }, hg = { stand: 1, ax: 140, th: 24, sh: -12, t: 74, hd: -40, hs: [4, 50], eb: -1 }, rw = X(hg, { hs: [-20, 12] });
+      var st = { stand: 1, ax: 140, th: 2, sh: 0, t: 3, hd: -2, hs: [6, 50], eb: -1 }, hg = { stand: 1, ax: 140, th: 32, sh: -2, t: 66, hd: -38, hs: [-10, 50], eb: -1 }, rw = X(hg, { hs: [-24, 12] });
       return side(st, rw, [DBV], HB, { K: [st, hg, rw] });
     },
     goodmorning: function () {
@@ -1063,7 +1062,7 @@ var FIG = (function () {
       return X({ A: gob(X(STAND, { lift: 6 })), B: gob(X(SQ, { lift: 6, th: 100, sh: -44, t: 24 })), eq: [{ k: 'rect', x: 140, y: FY - 6, w: 15, h: 6, r: 1, c: 'pad', back: 1 }, DBV], hl: HQ, sc: .93, noFront: 1 }, {});
     },
     bstance: function () {
-      return side({ stand: 1, ax: 146, th: 2, sh: 0, t: 3, hd: -2, ua: 6, fa: 6, ank2: [124, FY - 10], kb2: 1, toe2: 1 }, { stand: 1, ax: 146, th: 26, sh: -12, t: 74, hd: -44, ua: 2, fa: 2, ank2: [124, FY - 10], kb2: 1, toe2: 1 }, [DBV], HH);
+      return side({ stand: 1, ax: 146, th: 2, sh: 0, t: 3, hd: -2, ua: 6, fa: 6, ank2: [124, FY - 10], kb2: 1, toe2: 1 }, { stand: 1, ax: 146, th: 30, sh: 0, t: 68, hd: -40, ua: -12, fa: -12, ank2: [124, FY - 10], kb2: 1, toe2: 1 }, [DBV], HH);
     },
     ffe: function () {
       var a = { hip: [146, 92], ank: [176, FY - 18], kb: 1, ft: 72, t: 2, ank2: [108, FY - 9], kb2: 1, toe2: 1, ua: 0, fa: 0 };
@@ -1079,7 +1078,7 @@ var FIG = (function () {
       var T = B.legcurlLying(), eq = T.eq.filter(function (q) { return q.k !== 'roller'; });
       return side(X(T.A, { ft: -80 }), X(T.B, { sh: -168, ft: -150 }), eq.concat([{ k: 'db', at: 'toe', rot: 0 }]), T.hl);
     },
-    onebridge: function () { var T = B.hipthrust({ floor: 1, one: 1, h: 'db' }); return X(T, { A: X(T.A, { th2: 138, sh2: 140 }), B: X(T.B, { th2: 116, sh2: 118, hd: -8 }) }); },
+    onebridge: function () { var T = B.hipthrust({ floor: 1, one: 1, h: 'db' }); return X(T, { A: X(T.A, { th2: 138, sh2: 140 }), B: X(T.B, { th2: 116, sh2: 118, sh2: 118 }) }); },
     jumpsquat: function () {
       return side({ hip: [128, 122], ank: [150, FY - 6], kb: 1, toe: 1, t: 38, hd: -20, ua: 4, fa: 4 }, { hip: [150, 74], ank: [150, FY - 30], kb: 1, toe: 0, ft: 22, t: 0, hd: 0, ua: 0, fa: 0 }, [DBV], HQ.concat([['sh', .35, -8, 11, 6]]), { sc: .86 });
     },
@@ -1112,7 +1111,7 @@ var FIG = (function () {
     manmaker: function () {
       var p = plankLine([58, FY - 8], 24, { hand2: [178, FY - 14], eb2: -1 }), a = X(p, { hand: [184, FY - 14] }), r = X(p, { hand: [152, 128] });
       var q = { hip: [140, 140], ank: [156, FY - 6], kb: 1, toe: 1, t: 66, hd: -30, hand: [190, FY - 14], hand2: [186, FY - 14], eb: -1, eb2: -1 }, k = { hip: [156, 97], ank: [156, FY - 6], kb: 1, toe: 1, t: 0, hd: 0, hand: [172, 46], hand2: [168, 47], eb: 1, eb2: 1 }, o = X(k, { hand: [160, -4], hand2: [156, -3] });
-      return side(a, o, [{ k: 'db', at: 'hand2', rot: 0 }, DBH], [], { K: [a, r, a, q, k, o], sc: .82 });
+      return side(a, o, [{ k: 'db', at: 'hand2', rot: 0 }, DBH], [], { K: [a, r, X(p, { hand: [184, FY - 14], hand2: [148, 127] }), q, k, o], sc: .82 });
     },
     lungepress: function () {
       var s = { stand: 1, ax: 168, th: 3, sh: 0, t: 0, ank2: [162, FY - 6], kb2: 1, toe2: 1, ua: 36, fa: 172 }, l = X(s, { th: 84, sh: -4, t: 4, ank2: [84, FY - 11] }), o = X(s, { ua: 174, fa: 179 });
@@ -1151,16 +1150,18 @@ var FIG = (function () {
       return side(a, X(a, { ank: [78, FY - 8], ank2: [100, FY - 8], hand: [186, FY - 4], hand2: [150, FY - 4] }), [], HC, { uni: 'alt' });
     },
     deadhang: function () { var T = B.pullup(); return X(T, { B: X(T.A, { t: 1 }) }); },
+    hydrant: function () { var T = B.birddog(); return X(T, { B: X(T.A, { hd: -7 }) }); },
+    clam: function () { var b = { hip: [150, 160], t: -90, th: 60, sh: -60, ua: 80, fa: 100 }; return side(b, X(b, { hd: 1 }), [MAT], [['hip', 0, -4, 9, 9]]); },
     revnordic: function () { return side(kneel([170, FY - 9], 2, 0, { ua: 40, fa: 120 }), kneel([170, FY - 9], 48, -46, { ua: 10, fa: 100 }), [MAT], [['th', .5, 9, 14, 8]], { K: [0, 16, 32, 48].map(function (a) { return kneel([170, FY - 9], a, -a * .96, { ua: 40 - a * .6, fa: 120 - a * .4 }); }) }); },
     stirpot: function () {
-      var b = { ank: [48, FY - 8], toe: 1, ft: 40, hd: 10, th: -73, sh: -73, t: 73, ua: 6, fa: 88 };
-      return side(b, X(b, { ua: 22, fa: 92, t: 72 }), [{ k: 'swiss', x: 180, y: FY - 22, r: 22, back: 1 }], HC);
+      var b = plankLine([48, FY - 8], 31, { hd: 8, ua: -4, fa: 86 });
+      return side(b, X(b, { ua: 12, fa: 90 }), [{ k: 'swiss', x: 164, y: FY - 21, r: 21, back: 1 }], HC, { K: [b, X(b, { ua: 14, fa: 92 }), X(b, { ua: 4, fa: 80 })] });
     },
     wipers: function () { var T = B.pullup(), g = { s: [150, 78], hdl: [126, 26], hdr: [174, 26], ebl: 1, ebr: -1, fl: .9 }; return X(T, { A: X(g, { thl: -88, shl: -92, thr: -88, shr: -92, t: -10 }), B: X(g, { thl: 88, shl: 92, thr: 88, shr: 92, t: 10 }), hl: [], sc: .8 }); }
   };
   B.xd = function (o) { return XD[o.v](); };
   var XDN = { 'alternating dumbbell bench press': 'altbench', 'dumbbell upward fly': 'upfly', 'deficit dumbbell push-up': 'defpush', 'incline dumbbell squeeze press': 'incsqueeze', 'dumbbell floor fly': 'floorfly', 'dumbbell seal row': 'seal', 'dead-stop dumbbell row': 'deadstop', 'dumbbell gorilla row': 'gorilla', 'dumbbell renegade row': 'renegade', 'dumbbell romanian deadlift to row': 'rdlrow', 'dumbbell good morning': 'goodmorning', 'half-kneeling dumbbell press': 'halfkneel', 'dumbbell clean and press': 'cleanpress', 'dumbbell curl to press': 'curlpress', 'dumbbell high pull': 'highpull', 'waiter curl': 'waiter', 'dumbbell 21s curl': 'c21', 'dumbbell floor triceps extension': 'floortri', 'incline dumbbell triceps extension': 'inctri', 'heels-elevated goblet squat': 'heels', 'b-stance dumbbell romanian deadlift': 'bstance', 'front-foot-elevated dumbbell split squat': 'ffe', 'goblet reverse lunge': 'goblunge', 'goblet cossack squat': 'cossack', 'dumbbell leg curl': 'dblegcurl', 'dumbbell single-leg glute bridge': 'onebridge', 'dumbbell jump squat': 'jumpsquat', 'dumbbell wall sit': 'dbwallsit', 'goblet bent-knee calf raise': 'bentcalf', 'dumbbell swing': 'dbswing', 'dumbbell kneeling squat': 'kneelsquat', 'dumbbell sit-up': 'dbsitup', 'dumbbell dead bug': 'deadbug', 'dumbbell leg raise': 'legraise', 'dumbbell plank pull-through': 'pullthrough', 'dumbbell sit-up to press': 'situppress', 'overhead dumbbell carry': 'ohcarry', 'goblet carry': 'gobcarry', 'dumbbell man maker': 'manmaker', 'dumbbell reverse lunge to press': 'lungepress',
-    'around the worlds': 'atw', 'close-grip push-up off of a dumbbell': 'dbpush', 'cuban press': 'cuban', 'dumbbell devil press': 'devil', 'dumbbell seated box jump': 'boxjump', 'dumbbell woodchop': 'woodchop', 'spell caster': 'spell', 'vertical swing': 'vswing', 'power partials': 'powerpart', 'suitcase carry': 'suitcase', 'bear crawl': 'bearcrawl', 'dead hang': 'deadhang', 'reverse nordic': 'revnordic', 'stir the pot': 'stirpot', 'windshield wipers': 'wipers' };
+    'around the worlds': 'atw', 'close-grip push-up off of a dumbbell': 'dbpush', 'cuban press': 'cuban', 'dumbbell devil press': 'devil', 'dumbbell seated box jump': 'boxjump', 'dumbbell woodchop': 'woodchop', 'spell caster': 'spell', 'vertical swing': 'vswing', 'power partials': 'powerpart', 'suitcase carry': 'suitcase', 'bear crawl': 'bearcrawl', 'dead hang': 'deadhang', 'reverse nordic': 'revnordic', 'stir the pot': 'stirpot', 'windshield wipers': 'wipers', 'fire hydrant': 'hydrant', 'clamshell': 'clam' };
   var OVR = {"incline push-up": ["pushupV", {"v": "incline"}], "incline push-up close-grip": ["pushupV", {"v": "incline"}], "incline push-up medium": ["pushupV", {"v": "incline"}], "incline push-up reverse grip": ["pushupV", {"v": "incline"}], "incline push-up wide": ["pushupV", {"v": "incline"}], "decline push-up": ["pushupV", {"v": "decline"}], "push-ups with feet elevated": ["pushupV", {"v": "decline"}], "knee push-up": ["pushupV", {"v": "knee"}], "pike push-up": ["pushupV", {"v": "pike"}], "alternating renegade row": ["pushupV", {"v": "renegade"}], "wall sit": ["wallsit", {}], "burpee": ["burpee", {}], "dumbbell devil press": null, "kneeling jump squat": null, "bulgarian split squat": ["bulgarian", {"h": "none"}], "dumbbell bulgarian split squat": ["bulgarian", {"h": "db"}], "smith single-leg split squat": ["bulgarian", {"h": "none"}], "cossack squat": ["sideLunge", {}], "dumbbell lateral lunge": ["sideLunge", {"h": "db"}], "lying leg curls": ["legcurlLying", {}], "standing leg curl": ["legcurlStand", {}], "kettlebell one-legged deadlift": ["rdl1", {"h": "kb"}], "single-leg dumbbell romanian deadlift": ["rdl1", {"h": "db"}], "donkey calf raises": ["donkeyCalf", {}], "tibialis raise": ["toeRaise", {}], "smith machine reverse calf raises": ["toeRaise", {}], "calf press on the leg press machine": ["legpressCalf", {}], "calf press": ["legpressCalf", {}], "one leg barbell squat": null, "belt squat": ["squat", {"v": "db"}], "barbell step ups": ["stepup", {"h": "none", "knee": false}], "band hip adductions": ["cableHipF", {"add": 1}], "cable hip adduction": ["cableHipF", {"add": 1}], "dumbbell farmer's carry": ["walk", {"h": "db"}], "walking": ["walk", {}], "walking, treadmill": ["walk", {}], "trail running/walking": ["walk", {}], "plate pinch": ["platePinch", {}], "reverse crunch": ["revcrunch", {}], "decline reverse crunch": ["revcrunch", {}], "cable reverse crunch": ["revcrunch", {}], "suspended reverse crunch": ["revcrunch", {}], "leg pull-in": ["revcrunch", {}], "bottoms up": ["revcrunch", {}], "hollow body hold": ["hollow", {}], "flutter kicks": ["flutter", {}], "dragon flag": ["dragonflag", {}], "bird dog": ["birddog", {}], "stir the pot": null, "hanging knee raise": ["hangleg", {"knee": 1}], "knee/hip raise on parallel bars": ["hangleg", {"knee": 1}], "l-sit": ["hangleg", {"hold": 1}], "windshield wipers": null, "plank": ["plank", {}], "ab roller": ["rollout", {}], "barbell ab rollout - on knees": ["rollout", {}], "barbell ab rollout": ["rollout", {"standing": 1}], "suspended fallout": ["rollout", {"standing": 1}], "natural glute ham raise": ["nordic", {}], "floor glute-ham raise": ["nordic", {}], "hyperextensions with no hyperextension bench": null, "bosu ball cable crunch with side bends": null, "cable russian twists": null, "dumbbell flyes": ["flyTop", {"h": "db"}], "one-arm flat bench dumbbell flye": ["flyTop", {"h": "db"}], "decline dumbbell flyes": ["flyTop", {"h": "db"}], "incline dumbbell flyes": ["flyTop", {"h": "db"}], "flat bench cable flyes": ["flyTop", {"h": "cable"}], "incline cable flye": ["flyTop", {"h": "cable"}], "standing cable chest press": ["standPress", {}], "dips - chest version": ["dip", {"chest": 1}], "straight-arm pulldown": ["straightPulldown", {}], "rope straight-arm pulldown": ["straightPulldown", {}], "kneeling high pulley row": ["pulldown", {}], "kneeling single-arm high pulley row": ["pulldown", {}], "cable rope rear-delt rows": ["facepull", {}], "dumbbell incline row": ["chestRow", {"h": "db"}], "incline bench pull": ["chestRow", {"h": "db"}], "lying t-bar row": ["chestRow", {"h": "bar"}], "lying cambered barbell row": ["chestRow", {"h": "bar"}], "straight bar bench mid rows": ["chestRow", {"h": "bar"}], "dumbbell one-arm upright row": ["uprow", {"h": "db"}], "smith machine one-arm upright row": ["uprow", {"h": "bar"}], "leverage high row": ["rowSeated", {}], "sled row": null, "barbell rear delt row": ["bentRow", {"h": "bar"}], "middle back shrug": null, "reverse flyes": ["revflyBent", {"h": "db"}], "reverse flyes with external rotation": ["revflyBent", {"h": "db"}], "seated bent-over rear delt raise": ["revflyBent", {"h": "db"}], "bent over dumbbell rear delt raise with head on bench": ["revflyBent", {"h": "db"}], "cable rear delt fly": ["revflyBent", {"h": "cable"}], "bent over low-pulley side lateral": ["revflyBent", {"h": "cable"}], "back flyes - with bands": ["revflyBent", {"h": "cable"}], "dumbbell rear delt row": ["revflyBent", {"h": "db"}], "dumbbell lying rear lateral raise": ["revflyBent", {"h": "db"}], "dumbbell lying one-arm rear lateral raise": ["revflyBent", {"h": "db"}], "lying rear delt raise": ["revflyBent", {"h": "db"}], "sled reverse flye": null, "dumbbell y-raise": ["yraise", {"h": "db"}], "cable y-raise": ["yraise", {"h": "cable"}], "standing dumbbell straight-arm front delt raise above head": ["yraise", {"h": "db"}], "side laterals to front raise": ["lat", {"h": "db"}], "front raise and pullover": ["pullover", {"h": "bar"}], "landmine press": ["landmine", {}], "standing alternating dumbbell press": ["ohp", {"h": "db", "seated": false}], "standing dumbbell press": ["ohp", {"h": "db", "seated": false}], "standing palm-in one-arm dumbbell press": ["ohp", {"h": "db", "seated": false}], "standing palms-in dumbbell press": ["ohp", {"h": "db", "seated": false}], "dumbbell push press": ["ohp", {"h": "db", "seated": false}], "kettlebell seated press": ["ohp", {"h": "kb", "seated": true}], "bayesian cable curl": ["bayesian", {}], "high cable curls": ["highCurl", {}], "overhead cable curl": ["highCurl", {}], "lying cable curl": null, "lying close-grip bar curl on high pulley": null, "lying supine dumbbell curl": ["curl", {"h": "db", "hammer": false, "v": "incline"}], "lying high bench barbell curl": ["lyingCurl", {"h": "bar"}], "machine bicep curl": ["curl", {"h": "bar", "hammer": false, "v": "preacher"}], "seated dumbbell curl": ["seatedCurl", {}], "seated dumbbell inner biceps curl": ["seatedCurl", {}], "cable hammer curls - rope attachment": ["curl", {"h": "cable", "hammer": false, "v": ""}], "standing low-pulley one-arm triceps extension": ["cableTri", {}], "triceps overhead extension with rope": ["cableTri", {}], "cable incline pushdown": null, "dumbbell snatch": ["snatch", {"h": "db"}], "kettlebell deadlift": ["deadlift", {"h": "kb"}], "barbell thruster": ["thruster", {"h": "bar"}], "lying one-arm lateral raise": ["latSide", {}], "dumbbell lying rear lateral raise": ["revflyTop", {}], "dumbbell lying one-arm rear lateral raise": ["revflyTop", {}], "lying rear delt raise": ["revflyTop", {}], "standing rope crunch": ["standCrunch", {}], "standing concentration curl": ["curl", {"h": "db", "hammer": false, "v": ""}], "weighted jump squat": ["squat", {"v": "back"}], "dumbbell thruster": ["thruster", {"h": "db"}], "wrist roller": null, "wrist rotations with straight bar": null};
   function pick(ex) {
     var n0 = ex.n.toLowerCase();
@@ -1328,5 +1329,5 @@ var FIG = (function () {
     }
     step();
   }
-  return { defs: function () { return DEFS; }, frontOK: frontOK, forEx: forEx, svgDoc: svgDoc, thumb: thumb, live: live, frame: frame, pick: pick, tpl: tpl, B: B, FY: FY };
+  return { cycle: cycle, solve: solve, solveF: solveF, keyPose: keyPose, anchor: anchor, defs: function () { return DEFS; }, frontOK: frontOK, forEx: forEx, svgDoc: svgDoc, thumb: thumb, live: live, frame: frame, pick: pick, tpl: tpl, B: B, FY: FY };
 })();
