@@ -243,6 +243,11 @@ var FIG3 = (function () {
       Q['so' + s] = add(Q.sho, Q.rs, g * SHOZ); var ar = limb('so' + s, 'el' + s, 'wr' + s, Q['so' + s], LEN.ua, LEN.fa, G.T.armIK || 10); Q['el' + s] = ar[0]; Q['wr' + s] = ar[1];
       Q['open' + s] = near.o || near['o' + s]; Q['flat' + s] = near.fl || near['fl' + s] || (ar[1][1] < 8 && !(G.held && !Q['open' + s]) ? 1 : 0); if (near.wall || near['wall' + s]) Q['wall' + s] = 1; if (G.T.palmBack) Q['back' + s] = 1;
     });
+    SD.forEach(function (s) {
+      var a = Q['an' + s], h = Q['hp' + s], w_ = Q['wr' + s], so = Q['so' + s], r;
+      if (a[1] < 5.5) { r = ik3(h, [a[0], 5.5, a[2]], LEN.th, LEN.sh, sub(Q['kn' + s], lerp(h, a, .5))); Q['kn' + s] = r.m; Q['an' + s] = r.e; var tv = sub(Q['toe' + s], a); Q['toe' + s] = add(r.e, tv); }
+      if (w_[1] < 3.5) { r = ik3(so, [w_[0], 3.5, w_[2]], LEN.ua, LEN.fa, sub(Q['el' + s], lerp(so, w_, .5))); Q['el' + s] = r.m; Q['wr' + s] = r.e; }
+    });
     if (near.gb) Q.grab = 1; holdOn(Q, G); return Q;
   }
 
@@ -258,7 +263,7 @@ var FIG3 = (function () {
     return Math.acos(clamp1(dot(nrm(c), ref), -1, 1)) * 180 / Math.PI;
   }
   function elbows(Q, G, k) {
-    var u = nrm(Q.u), rs = nrm(Q.rs || Q.rh), f = nrm(cross(u, rs)), free = G.x3 && G.x3.elbow === 'free';
+    var rs = nrm(perp(Q.rs || Q.rh, nrm(Q.u))), cv = (Q.P.cv === undefined ? G.cv * k : Q.P.cv) * Math.PI / 180, fr0 = nrm(cross(nrm(Q.u), rs)), u = nrm(add(mul(nrm(Q.u), Math.cos(cv)), fr0, Math.sin(cv))), f = nrm(cross(u, rs)), free = G.x3 && G.x3.elbow === 'free';
     SD.forEach(function (s, i) {
       var g = i ? -1 : 1, so = Q['so' + s], el = Q['el' + s], wr = Q['wr' + s], h = nrm(sub(el, so)), fv = sub(wr, el), fl = len(fv), fa = nrm(fv), c = dot(h, fa), MX = -.9;
       if (c < MX) { var pp = perp(fa, h); if (len(pp) > .01) { fa = nrm(add(mul(h, MX), nrm(pp), Math.sqrt(1 - MX * MX))); wr = add(el, fa, fl); Q['wr' + s] = wr; } }
@@ -663,7 +668,8 @@ var FIG3 = (function () {
       if (T.mv && !cap) cap = null; var a = pose(G, 0), b = pose(G, 1), hg = function (Q) { return (Q.gripR[1] + (G.o.one ? Q.gripR[1] : Q.gripL[1])) / 2; }, dh = b.hip[1] - a.hip[1], dg = hg(b) - hg(a), hold = isTimed(ex);
       if (hold && Math.abs(dh) < 6 && Math.abs(dg) < 6) out = [{ k: .5, c: 'Hold this position' }];
       else {
-        var hips = Math.abs(dh) > 7 && !/pull-?up|chin/.test(n), d = hips ? dh : Math.abs(dg) > 9 ? dg : 0, la = d ? (d > 0 ? 'Down' : 'Up') : 'Start', lb = d ? (d > 0 ? 'Up' : 'Down') : 'Finish';
+        var hips = Math.abs(dh) > 7 && !/pull-?up|chin/.test(n), d = hips ? dh : Math.abs(dg) > 9 ? dg : 0, la = d ? (d > 0 ? 'Down' : 'Up') : 'Start', lb = d ? (d > 0 ? 'Up' : 'Down') : 'Finish', wr = !cap && typeof cap3For === 'function' ? cap3For(n, G.held, G.o.one || T.uni, a.hip[1] < 64 && a.hip[1] > 10 && a.u[1] > .7 && Math.abs(a.knR[1] - a.hip[1]) < 15) : null;
+        if (wr) { la = la === 'Up' ? wr[1] : wr[0]; lb = lb === 'Down' ? wr[0] : wr[1]; }
         out = [{ k: 0, c: cap ? cap[0] : la }, { k: 1, c: cap ? cap[1] : lb }];
         if (!cap && d > 0 && (/romanian|stiff|good morning/.test(n) || hips && /squat|lunge|jump|press|thruster/.test(n)) && !/clean|snatch/.test(n)) out.reverse();
         if (!cap && /walk|\brun|jog|carry|bear crawl|flutter/.test(n)) out = [];
