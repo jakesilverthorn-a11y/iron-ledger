@@ -18,6 +18,8 @@ function normSettings(st) {
   if (!st.notes || typeof st.notes !== 'object') st.notes = {};
   if (!Array.isArray(st.injuries)) st.injuries = [];
   if (!Array.isArray(st.saved)) st.saved = [];
+  if (!Array.isArray(st.custom)) st.custom = [];
+  st.custom = st.custom.filter(function (c) { return c && typeof c.n === 'string' && Array.isArray(c.p); });
   if (!(st.weekGoal >= 1 && st.weekGoal <= 7)) st.weekGoal = 3;
   delete st.lift;
   delete st.equip;
@@ -34,7 +36,7 @@ function guestLeave() {
 }
 function lsKey() { return (!window.claude && typeof SRV !== 'undefined' && SRV.uid) ? LS_KEY + ':' + SRV.uid : LS_KEY; }
 function readLS(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
-function applyLS(j) { S.settings = normSettings(Object.assign(defaults(), (j && j.settings) || {})); S.workouts = (j && j.workouts) || []; S.draft = (j && j.draft) || null; S.at = (j && j.at) || { settings: 0, draft: 0 }; S.health = (j && j.health) || null; S.hlast = (j && j.hlast) || null; }
+function applyLS(j) { S.settings = normSettings(Object.assign(defaults(), (j && j.settings) || {})); S.workouts = (j && j.workouts) || []; S.draft = (j && j.draft) || null; S.at = (j && j.at) || { settings: 0, draft: 0 }; S.health = (j && j.health) || null; S.hlast = (j && j.hlast) || null; cxSync(); }
 function hasData(j) { return !!(j && (((j.workouts || []).length) || (j.settings && j.settings.body && j.settings.body.sex))); }
 function loadLocal() { var j = readLS(lsKey()); if (j) applyLS(j); }
 /* what this phone saved before sign-in existed becomes this account's (keeps its own timestamps, so newer data elsewhere still wins) */
@@ -46,6 +48,7 @@ function acctAdoptLegacy() {
   var la = L.at || {};
   if (L.settings && (la.settings || 1) > (S.at.settings || 0)) { S.settings = normSettings(Object.assign(defaults(), L.settings)); S.at.settings = la.settings || 1; dirtySettings = true; }
   if (L.draft && !S.draft) { S.draft = L.draft; S.at.draft = la.draft || 1; dirtyDraft = true; }
+  cxSync();
   try { localStorage.removeItem(LS_KEY); } catch (e) { }
   if (typeof photosAdoptLegacy === 'function') photosAdoptLegacy();
   if (typeof aiKeyAdoptLegacy === 'function') aiKeyAdoptLegacy();
@@ -82,7 +85,7 @@ function acctAdoptMonth(doc) {
   var by = {}, ch = false; S.workouts.forEach(function (w) { by[w.id] = w; });
   doc.w.forEach(function (w) { if (!w || w.id == null || del[w.id]) return; var o = by[w.id]; if (!o || (w.ed || 0) > (o.ed || 0)) { by[w.id] = w; ch = true; } });
   if (!ch) return;
-  S.workouts = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return a.t - b.t; }); saveLocal();
+  S.workouts = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return a.t - b.t; }); cxSync(); saveLocal();
   var a = document.activeElement; if (!(a && a.tagName === 'INPUT') && !sheetOpen()) render();
 }
 /* forget this account on this phone (after pushing what's left) */
@@ -190,6 +193,7 @@ function mergeRemote(snap) {
     if (typeof hApplyWeights === 'function' && hApplyWeights()) { S.at.settings = Date.now(); dirtySettings = true; push = true; }
     if (rd && (rd.at || 0) > (S.at.draft || 0)) { S.draft = rd.draft || null; S.at.draft = rd.at; }
     else if ((S.at.draft || 0) > ((rd && rd.at) || 0)) { dirtyDraft = true; push = true; }
+    cxSync();   // exercises made on another device
     dbState = 'synced'; saveLocal();
     if (push) pushDb();
     var a = document.activeElement;
@@ -227,18 +231,22 @@ function ico(name) {
 function hasPhoto(ex) { return !!ex && ex.a != null && !!DATA.atlas[ex.a]; }
 /* the 3D figure covers every exercise; without WebGL the flat drawing covers most and photos the rest */
 function fig3On(ex) { return !!ex && FIG3.ok() && FIG3.has(ex); }
+function noDemo(ex, extra) { return '<div class="demo cxph' + (extra ? ' ' + extra : '') + '" role="img" aria-label="' + esc(ex ? ex.n : '') + '">' + esc((ex && ex.n || '?').trim().charAt(0).toUpperCase()) + '</div>'; }
 function photoHTML(ex, anim, extra) {
+  if (ex && ex.cu) { var dm0 = demoEx(ex); if (!dm0) return noDemo(ex, extra); ex = dm0; }
   if (!hasPhoto(ex)) { var T0 = fig3On(ex) || FIG.forEx(ex); return '<div class="demo cg' + (extra ? ' ' + extra : '') + '" role="img" aria-label="' + esc(ex ? ex.n : '') + ' demonstration">' + (T0 ? (FIG3.ok() ? FIG3.thumb(ex) : FIG.thumb(T0)) : '') + '</div>'; }
   var a = anim ? DATA.atlas2[ex.a2] : DATA.atlas[ex.a], r = anim ? ex.r2 : ex.r, rows = a[1], y = rows > 1 ? (r / (rows - 1) * 100) : 0;
   return '<div class="demo' + (anim ? ' anim' : '') + (extra ? ' ' + extra : '') + '" role="img" aria-label="' + esc(ex.n) + ' demonstration" style="background-image:url(' + a[0] + ');background-size:' + (anim ? 200 : 100) + '% ' + (rows * 100) + '%;background-position-x:0%;background-position-y:' + y + '%"></div>';
 }
 /* small picture used in lists: the cartoon figure when we have one, otherwise the photo */
 function demoHTML(ex, anim, extra) {
+  if (ex && ex.cu) { var dm = demoEx(ex); if (!dm) return noDemo(ex, extra); ex = dm; }
   var T = !anim && (fig3On(ex) || FIG.forEx(ex));
   if (T) return '<div class="demo cg' + (extra ? ' ' + extra : '') + '" role="img" aria-label="' + esc(ex.n) + ' demonstration">' + (FIG3.ok() ? FIG3.thumb(ex) : FIG.thumb(T)) + '</div>';
   return photoHTML(ex, anim, extra);
 }
 function demoInner(ex) {
+  if (ex.cu) { var dm = demoEx(ex); return dm ? demoInner(dm) + '<div class="note">This is the demo for ' + esc(dm.n) + ', the exercise you said is similar.</div>' : '<div class="note">No demo for this one. Edit it and pick a similar exercise to show that one\'s demo.</div>'; }
   var T = fig3On(ex) || FIG.forEx(ex), mode = T && (U.demoMode !== 'photo' || !hasPhoto(ex)) ? 'cartoon' : 'photo';
   var tog = T && hasPhoto(ex) ? '<div class="seg" role="group" aria-label="Demo style"><button aria-pressed="' + (mode === 'cartoon') + '" data-act="demoMode" data-m="cartoon" data-n="' + esc(ex.n) + '">' + (FIG3.ok() ? '3D' : 'Cartoon') + '</button><button aria-pressed="' + (mode === 'photo') + '" data-act="demoMode" data-m="photo" data-n="' + esc(ex.n) + '">Photos</button></div>' : '';
   if (mode === 'cartoon' && FIG3.ok()) {
@@ -254,6 +262,7 @@ function demoInner(ex) {
   return pic + tog;
 }
 function startDemo(ex) {
+  ex = demoEx(ex); if (!ex) return;
   var T = FIG.forEx(ex), s = $('#figlive');
   // same rule as demoInner: the cartoon shows when chosen, or when there is no photo to show instead
   var c3 = $('#fig3live'); if (c3 && FIG3.ok()) { U.live3 = FIG3.live(c3, ex); FIG3.drawSteps(ex, document.querySelectorAll('.steps3 canvas')); U.step3 = FIG3.steps(ex); return; }
@@ -446,17 +455,18 @@ function exerciseSheet(name, ctx) {
   }
   else if (U.plan) add = '<button class="btn primary block" data-act="addToPlan" data-n="' + esc(name) + '">Add to today\'s plan</button>';
   var lv = loadInfo(ex), logBox = lv.l ? '<div class="card section loadbox"><div class="xname">⚖️ How to log the weight' + (lv.s ? ': ' + esc(lv.s.toLowerCase()) : '') + '</div><div class="note" style="font-size:14.5px">' + esc(lv.l) + '</div></div>' : '';
+  var lk = ex.cu && !ex.i.length && demoEx(ex), how = lk ? lk.i : ex.i;
   var body = injSheetNote(ex) + '<div class="demo-wrap" id="demowrap">' + demoInner(ex) + '</div>' + (S.draft ? logBox : '') +
-    '<div class="section" style="gap:4px"><h3 style="font-size:20px">Muscles worked</h3><div><b>Main:</b> ' + esc(muscleInfo(ex).main.join(', ')) + '</div>' + (muscleInfo(ex).also.length ? '<div class="faint"><b>Also helps:</b> ' + esc(muscleInfo(ex).also.join(', ')) + '</div>' : '') + '</div>' + '<div>' + tagsHTML(ex) + '<span class="tag">' + esc(titleCase(ex.l)) + '</span>' + (ex.m ? '<span class="tag">' + esc(titleCase(ex.m)) + '</span>' : '') + '</div>' + (ex.al ? '<div class="note">Also called ' + esc(ex.al.join(', ')) + '</div>' : '') + add +
+    '<div class="section" style="gap:4px"><h3 style="font-size:20px">Muscles worked</h3><div><b>Main:</b> ' + esc(muscleInfo(ex).main.join(', ')) + '</div>' + (muscleInfo(ex).also.length ? '<div class="faint"><b>Also helps:</b> ' + esc(muscleInfo(ex).also.join(', ')) + '</div>' : '') + '</div>' + '<div>' + tagsHTML(ex) + '<span class="tag">' + (ex.cu ? 'Your exercise' : esc(titleCase(ex.l))) + '</span>' + (ex.m ? '<span class="tag">' + esc(titleCase(ex.m)) + '</span>' : '') + '</div>' + (ex.al ? '<div class="note">Also called ' + esc(ex.al.join(', ')) + '</div>' : '') + add +
     liftRankCard(name, allHistories(realWorkouts())[name]) + '<div class="section"><h3 style="font-size:20px">Equipment</h3><div class="gear-grid">' + ex.gear.map(function (g) { return ITEM_BY[g] ? gearTile(ITEM_BY[g], true, true) : ''; }).join('') + '</div></div>' +
-    '<div class="section"><h3 style="font-size:20px">Your notes</h3><textarea class="input" id="exnote" data-n="' + esc(name) + '" rows="2" maxlength="200" style="padding:10px 14px;min-height:64px" placeholder="Seat height, grip, cues… shows up during workouts">' + esc(S.settings.notes[name] || '') + '</textarea></div>' + '<div class="section"><h3 style="font-size:20px">How to do it</h3><ol class="steps">' + ex.i.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol></div>' + (S.draft ? '' : logBox) + extra;
+    '<div class="section"><h3 style="font-size:20px">Your notes</h3><textarea class="input" id="exnote" data-n="' + esc(name) + '" rows="2" maxlength="200" style="padding:10px 14px;min-height:64px" placeholder="Seat height, grip, cues… shows up during workouts">' + esc(S.settings.notes[name] || '') + '</textarea></div>' + (how.length ? '<div class="section"><h3 style="font-size:20px">How to do ' + (lk ? esc(lk.n) : 'it') + '</h3><ol class="steps">' + how.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol></div>' : '') + (S.draft ? '' : logBox) + extra + (ex.cu && !ex.gone ? '<button class="btn block" data-act="xcEdit" data-n="' + esc(name) + '">Edit this exercise</button>' : '');
   openSheet(ex.n, body); startDemo(ex);
 }
 
 /* ===== library list & filtering ===== */
 function filterEx(q, groups, gear, cat, item) {
   var toks = q.toLowerCase().replace(/-/g, ' ').split(/\s+/).filter(Boolean), mg = gearMap(gearList());
-  return EX.filter(function (e) {
+  var L = EX.filter(function (e) {
     if (gear === 'mine' && !available(e, mg)) return false;
     if (item && item !== 'all' && e.gear.indexOf(item) < 0) return false;
     if (cat !== 'all' && e.c !== cat) return false;
@@ -464,6 +474,7 @@ function filterEx(q, groups, gear, cat, item) {
     if (toks.length) { var hay = (e.n + ' ' + (e.al || []).join(' ') + ' ' + e.pm.join(' ') + ' ' + gearNames(e).join(' ')).toLowerCase().replace(/-/g, ' '); for (var i = 0; i < toks.length; i++) if (hay.indexOf(toks[i]) < 0) return false; }
     return true;
   });
+  return CX_N ? L.filter(function (e) { return e.cu; }).concat(L.filter(function (e) { return !e.cu; })) : L;   // your own first
 }
 function groupChips(sel, act) {
   return '<div class="chips">' + GROUPS.map(function (g) { return '<button class="chip" aria-pressed="' + (sel.indexOf(g) >= 0) + '" data-act="' + act + '" data-g="' + g + '">' + g + '</button>'; }).join('') + '</div>';
@@ -552,7 +563,7 @@ function viewTrain() {
     '<div><span class="field-label">Quick picks</span><div class="chips">' + PRESETS.map(function (p) { return '<button class="chip" data-act="preset" data-i="' + PRESETS.indexOf(p) + '">' + p.n + '</button>'; }).join('') + '</div></div>' +
     '<div><span class="field-label">Muscle groups</span>' + groupChips(sel, 'toggleGroup') + '</div>' +
     '<div><span class="field-label">Goal</span><div class="seg" role="group" aria-label="Goal">' + Object.keys(GOALS).map(function (k) { return '<button aria-pressed="' + (st.goal === k) + '" data-act="goal" data-k="' + k + '">' + GOALS[k].n + '</button>'; }).join('') + '</div></div>' +
-    '<div><span class="field-label">Where are you training?</span><div class="seg" role="group" aria-label="Where you train"><button aria-pressed="' + (st.profile === 'gym') + '" data-act="profile" data-k="gym">Gym</button><button aria-pressed="' + (st.profile === 'home') + '" data-act="profile" data-k="home">Home</button></div><div class="note" style="margin-top:8px">' + gl.length + ' of ' + ITEMS.length + ' equipment types ticked · <button style="color:var(--accent-ink);font-weight:600" data-act="gearEdit">Edit gear</button></div></div>' +
+    '<div><span class="field-label">Where are you training?</span><div class="seg" role="group" aria-label="Where you train"><button aria-pressed="' + (st.profile === 'gym') + '" data-act="profile" data-k="gym">Gym</button><button aria-pressed="' + (st.profile === 'home') + '" data-act="profile" data-k="home">Home</button></div><div class="note" style="margin-top:8px">' + gl.length + ' of ' + ITEMS.length + ' equipment types ticked · <button style="color:var(--accent-ink);font-weight:600" data-act="gearEdit">Edit gear</button></div>' + (gl.indexOf('dumbbell') >= 0 ? '<div class="note" style="margin-top:4px">Dumbbells: ' + esc(ownTxt('db').toLowerCase()) + ' · <button class="linkbtn accent" data-act="xoOpen" data-k="db">' + (ownList('db') ? 'Change' : 'Choose yours') + '</button></div>' : '') + '</div>' +
     (st.injuries.length ? '<div class="note">🩹 Working around: ' + st.injuries.map(function (j) { return injName(j.a).toLowerCase() + (j.s === 'avoid' ? ' (avoid)' : ' (careful)'); }).join(', ') + '. <button class="linkbtn accent" data-act="tab" data-t="settings">Edit</button></div>' : '') +
     '<button class="btn primary block" data-act="generate"' + (sel.length ? '' : ' disabled') + '>' + (U.plan ? 'Rebuild workout' : 'Build my workout') + '</button></div>';
   var recCard = '<div class="card section" style="gap:12px"><div class="row"><h2 class="grow" style="font-size:24px">Recovery</h2>' + (realWorkouts().length ? '<button class="btn small" data-act="trainFresh">Train fresh muscles</button>' : '') + '</div>' + recoveryHTML(false) + '</div>';
@@ -562,7 +573,7 @@ function viewTrain() {
   if (rw.length) recent = '<div class="section"><h2>Recent</h2><div class="card" style="padding:0 14px">' + rw.map(histRow).join('') + '</div></div>';
   var nudge = (dbState === 'local' && realWorkouts().length >= 3 && Date.now() - (st.lastBackup || 0) > 14 * DAY) ? '<button class="banner" style="width:100%;text-align:left" data-act="tab" data-t="settings"><span><b>Back up your workouts</b> · they live only on this phone. Tap to save a backup file.</span></button>' : '';
   var nextWk = typeof wkPlan === 'function' && wkPlan() && wkPlan().ws !== weekStart(Date.now()) ? weekPlanCard() : '';
-  return '<div class="screen">' + head + nudge + '<div class="cols"><div class="col">' + recapPrompt() + weekCard() + pgCard() + easyCard() + nextWk + tgJoinCard() + builder + plan + '<button class="btn block" data-act="startEmpty">Start an empty workout</button>' +
+  return '<div class="screen">' + head + nudge + '<div class="cols"><div class="col">' + recapPrompt() + weekCard() + pgCard() + easyCard() + nextWk + tgJoinCard() + ownPrompt() + builder + plan + '<button class="btn block" data-act="startEmpty">Start an empty workout</button>' +
     '<div class="card section" style="gap:10px"><div><h2 style="font-size:20px">Stretch session</h2><div class="note">Head-to-toe held stretches with a timer, no weights. Good for rest days or after training.</div></div><div class="row" style="gap:8px">' + [10, 15, 20].map(function (m) { return '<button class="btn small grow" data-act="stretchGo" data-m="' + m + '">' + m + ' min</button>'; }).join('') + '</div></div></div>' +
     '<div class="col">' + recCard + savedWorkoutsHTML() + recent + '</div></div></div>';
 }
@@ -606,7 +617,7 @@ function distSummary(sets) {
 /* one logged set in words, for any exercise */
 function setTxt(ex, s) {
   if (isDist(ex)) return distSetTxt(s);
-  return (isBW(ex) && !s.w ? s.r + (isTimed(ex) ? ' s' : ' reps') : toDisp(s.w, unit()) + ' ' + uLabel() + loadSuffix(ex) + ' × ' + s.r) + (+s.tp > 0 ? ' <span class="faint" style="font-size:13px">tempo</span>' : '');
+  return (isBW(ex) && !s.w ? s.r + (isTimed(ex) ? ' s' : ' reps') : toDisp(s.w, unit()) + ' ' + uLabel() + loadSuffix(ex) + ' × ' + s.r) + (+s.tp > 0 ? ' <span class="faint" style="font-size:13px">tempo</span>' : '') + (s.ef ? ' <span class="faint" style="font-size:13px">' + efTxt(s) + '</span>' : '');
 }
 function distRows(e, xi, ls) {
   var rows = '<div class="hd">SET</div><div class="hd">PREVIOUS</div><div class="hd">' + dU().toUpperCase() + '</div><div class="hd">TIME</div><div class="hd"></div>';
@@ -624,25 +635,25 @@ var DIST_HINT = 'Enter distance, time or both. Time can be minutes (25) or minut
 /* --- active workout --- */
 function viewWorkout() {
   var d = S.draft, unitL = uLabel(), totalDone = 0, vol = 0, nmW = newMap();
-  d.ex.forEach(function (e) { e.sets.forEach(function (s) { if (s.done && !s.wu) { totalDone++; vol += (+s.w || 0) * (+s.r || 0); } }); });
+  d.ex.forEach(function (e) { e.sets.forEach(function (s) { if (s.done && !s.wu) { if (!s.k) totalDone++; vol += (+s.w || 0) * (+s.r || 0); } }); });
   // supersets: an exercise marked ss runs straight into the next one; label the runs A1, A2, B1…
   var ssLab = [], letter = 0;
   for (var q = 0; q < d.ex.length; q++) { if (d.ex[q].ss && q + 1 < d.ex.length) { var ssL = String.fromCharCode(65 + letter++), k2 = 1; ssLab[q] = ssL + k2; while (d.ex[q].ss && q + 1 < d.ex.length) { q++; ssLab[q] = ssL + (++k2); } } }
   var cards = d.ex.map(function (e, xi) {
     var ex = BYNAME[e.n], ls = lastSession(realWorkouts(), e.n), bw = isBW(ex);
     var tmd = isTimed(ex), li = loadInfo(ex), rows = '<div class="hd">SET</div><div class="hd">PREVIOUS</div><div class="hd">' + esc(li.h) + '</div><div class="hd">' + (tmd ? 'SEC' : 'REPS') + '</div><div class="hd"></div>';
-    var wi = -1, dst = isDist(ex);
+    var wi = -1, dst = isDist(ex), pvs = ls ? ls.e.sets.filter(isWork) : [];
     if (dst) rows = distRows(e, xi, ls);
     else e.sets.forEach(function (s, si) {
-      if (!s.wu) wi++;
-      var pv = !s.wu && ls && ls.e.sets[wi] ? ls.e.sets[wi] : null, pt = pv ? ((bw && !pv.w) ? pv.r + (tmd ? ' s' : ' reps') : fmtW(pv.w, unit()) + ' × ' + pv.r + (tmd ? ' s' : '')) : '–';
-      rows += '<div class="sn' + (s.wu ? ' wu' : '') + '">' + (s.wu ? 'W' : wi + 1) + '</div><div class="prev">' + pt + '</div>' +
+      if (isWork(s)) wi++;
+      var pv = isWork(s) && pvs[wi] ? pvs[wi] : null, pt = pv ? ((bw && !pv.w) ? pv.r + (tmd ? ' s' : ' reps') : fmtW(pv.w, unit()) + ' × ' + pv.r + (tmd ? ' s' : '')) : s.k ? (s.k === 'd' ? 'drop, no rest' : 'rest 15 s') : '–';
+      rows += '<div class="sn' + (s.wu ? ' wu' : s.k ? ' k' : '') + '">' + (s.wu ? 'W' : s.k ? (s.k === 'd' ? 'D' : 'RP') : wi + 1) + '</div><div class="prev">' + pt + '</div>' +
         '<div class="' + (s.done ? 'done' : '') + '"><input inputmode="decimal" data-k="w" data-x="' + xi + '" data-s="' + si + '" class="' + (s.sug && !s.done ? 'sug' : '') + '" value="' + (s.w == null ? '' : toDisp(s.w, unit())) + '" placeholder="' + (bw ? '0' : '–') + '" aria-label="Set ' + (si + 1) + ' weight"></div>' +
         '<div class="' + (s.done ? 'done' : '') + '"><input inputmode="numeric" data-k="r" data-x="' + xi + '" data-s="' + si + '" class="' + (s.sug && !s.done ? 'sug' : '') + '" value="' + (s.r == null ? '' : s.r) + '" placeholder="0" aria-label="Set ' + (si + 1) + ' reps"></div>' +
-        '<button class="ck' + (s.done ? ' on' : '') + '" data-act="toggleSet" data-x="' + xi + '" data-s="' + si + '" aria-pressed="' + !!s.done + '" aria-label="Mark set ' + (si + 1) + ' done">' + ico('check') + '</button>';
+        '<button class="ck' + (s.done ? ' on' : '') + '" data-act="toggleSet" data-x="' + xi + '" data-s="' + si + '" aria-pressed="' + !!s.done + '" aria-label="Mark set ' + (si + 1) + ' done">' + ico('check') + '</button>' + efRow(e, xi, si);
     });
-    return '<div class="wkc">' + (ssLab[xi] ? '<div class="sslab">Superset ' + ssLab[xi] + (e.ss ? ' · no rest, go straight to the next' : ' · then rest') + '</div>' : '') + '<div class="xcard' + (ssLab[xi] ? ' ss' : '') + '"><div class="xcard-head"><button class="thumb" data-act="openEx" data-n="' + esc(e.n) + '" aria-label="View ' + esc(e.n) + '">' + demoHTML(ex, false) + '</button><div class="grow"><button class="xname xlink" data-act="openEx" data-n="' + esc(e.n) + '">' + esc(e.n) + newTag(nmW, e.n) + ' <span class="info-i" aria-hidden="true">i</span></button><div class="target">' + (dst ? 'Distance and time · pace and speed are worked out' : 'Target ' + e.sets.filter(function (q) { return !q.wu; }).length + ' × ' + e.lo + (e.hi > e.lo ? '–' + e.hi : e.plus ? '+' : '') + ' · <button class="linkbtn" data-act="restCycle" data-x="' + xi + '" aria-label="Change rest time">rest ' + fmtDur(e.rest) + '</button>') + (isBarbell(ex) ? ' · <button class="linkbtn accent" data-act="plates" data-x="' + xi + '">Plates</button>' : '') + '</div>' + (e.pgn ? '<div class="note" style="margin:0">' + esc(e.pgn) + '</div>' : '') + muscleLine(ex) + injBadge(ex) + (li.s ? '<button class="loadhint" data-act="loadInfo" data-n="' + esc(e.n) + '">⚖️ ' + esc(li.s) + '</button>' : '') + (S.settings.notes[e.n] ? '<div class="xnote">' + esc(S.settings.notes[e.n]) + '</div>' : '') + '</div><button class="icon-btn" data-act="swapEx" data-x="' + xi + '" aria-label="Swap ' + esc(e.n) + ' for a random similar exercise">' + ico('shuffle') + '</button><button class="icon-btn" data-act="altEx" data-x="' + xi + '" aria-label="Choose a different exercise">' + ico('pick') + '</button><button class="icon-btn" data-act="rmEx" data-x="' + xi + '" aria-label="Remove ' + esc(e.n) + '">' + ico('x') + '</button></div>' +
-      '<div class="sets">' + rows + '</div>' + (dst ? '<div class="note dsum" id="dsum' + xi + '">' + (distSummary(e.sets) || DIST_HINT) + '</div>' : '') + (tmd ? '<button class="btn small block" data-act="holdGo" data-x="' + xi + '">▶ Hold timer</button>' : '') + '<div class="row"><button class="btn small ghost grow" data-act="addSet" data-x="' + xi + '" aria-label="Add a set">+ Set</button>' + (!bw && !dst && !e.sets.some(function (q) { return q.wu; }) && !e.sets.some(function (q) { return q.done; }) ? '<button class="btn small ghost grow" data-act="warmup" data-x="' + xi + '">+ Warm-up</button>' : '') + (d.ex.length > 1 ? '<button class="btn small ghost grow" data-act="moveEx" data-x="' + xi + '" aria-label="Move ' + esc(e.n) + ' to another position">⇅ Move</button>' : '') + (e.sets.length > 1 ? '<button class="btn small ghost grow" data-act="rmSet" data-x="' + xi + '" aria-label="Remove a set">– Set</button>' : '') + (xi < d.ex.length - 1 && !dst ? '<button class="btn small ghost grow" data-act="ssToggle" data-x="' + xi + '" aria-pressed="' + !!e.ss + '">' + (e.ss ? '✓ Superset' : '⇄ Superset') + '</button>' : '') + (!tmd && !dst && ex.c !== 'stretching' ? '<button class="btn small ghost grow" data-act="tempoGo" data-x="' + xi + '" aria-label="Tempo timer">⏱ Tempo</button>' : '') + '</div></div></div>';
+    return '<div class="wkc">' + (ssLab[xi] ? '<div class="sslab">Superset ' + ssLab[xi] + (e.ss ? ' · no rest, go straight to the next' : ' · then rest') + '</div>' : '') + '<div class="xcard' + (ssLab[xi] ? ' ss' : '') + '"><div class="xcard-head"><button class="thumb" data-act="openEx" data-n="' + esc(e.n) + '" aria-label="View ' + esc(e.n) + '">' + demoHTML(ex, false) + '</button><div class="grow"><button class="xname xlink" data-act="openEx" data-n="' + esc(e.n) + '">' + esc(e.n) + newTag(nmW, e.n) + ' <span class="info-i" aria-hidden="true">i</span></button><div class="target">' + (dst ? 'Distance and time · pace and speed are worked out' : 'Target ' + e.sets.filter(isWork).length + ' × ' + e.lo + (e.hi > e.lo ? '–' + e.hi : e.plus ? '+' : '') + ' · <button class="linkbtn" data-act="restCycle" data-x="' + xi + '" aria-label="Change rest time">rest ' + fmtDur(e.rest) + '</button>') + (isBarbell(ex) ? ' · <button class="linkbtn accent" data-act="plates" data-x="' + xi + '">Plates</button>' : '') + '</div>' + (e.pgn ? '<div class="note" style="margin:0">' + esc(e.pgn) + '</div>' : '') + muscleLine(ex) + injBadge(ex) + (li.s ? '<button class="loadhint" data-act="loadInfo" data-n="' + esc(e.n) + '">⚖️ ' + esc(li.s) + '</button>' : '') + (S.settings.notes[e.n] ? '<div class="xnote">' + esc(S.settings.notes[e.n]) + '</div>' : '') + '</div><button class="icon-btn" data-act="swapEx" data-x="' + xi + '" aria-label="Swap ' + esc(e.n) + ' for a random similar exercise">' + ico('shuffle') + '</button><button class="icon-btn" data-act="altEx" data-x="' + xi + '" aria-label="Choose a different exercise">' + ico('pick') + '</button><button class="icon-btn" data-act="rmEx" data-x="' + xi + '" aria-label="Remove ' + esc(e.n) + '">' + ico('x') + '</button></div>' +
+      (e.hint && !e.pgn ? '<div class="note hintline">' + esc(e.hint) + '</div>' : '') + '<div class="sets">' + rows + '</div>' + (dst ? '<div class="note dsum" id="dsum' + xi + '">' + (distSummary(e.sets) || DIST_HINT) + '</div>' : '') + (tmd ? '<button class="btn small block" data-act="holdGo" data-x="' + xi + '">▶ Hold timer</button>' : '') + '<div class="row xacts"><button class="btn small ghost grow" data-act="addSet" data-x="' + xi + '" aria-label="Add a set">+ Set</button>' + (!bw && !dst && !e.sets.some(function (q) { return q.wu; }) && !e.sets.some(function (q) { return q.done; }) ? '<button class="btn small ghost grow" data-act="warmup" data-x="' + xi + '">+ Warm-up</button>' : '') + (d.ex.length > 1 ? '<button class="btn small ghost grow" data-act="moveEx" data-x="' + xi + '" aria-label="Move ' + esc(e.n) + ' to another position">⇅ Move</button>' : '') + (e.sets.length > 1 ? '<button class="btn small ghost grow" data-act="rmSet" data-x="' + xi + '" aria-label="Remove a set">– Set</button>' : '') + (xi < d.ex.length - 1 && !dst ? '<button class="btn small ghost grow" data-act="ssToggle" data-x="' + xi + '" aria-pressed="' + !!e.ss + '">' + (e.ss ? '✓ Superset' : '⇄ Superset') + '</button>' : '') + (!tmd && !dst && ex.c !== 'stretching' ? '<button class="btn small ghost grow" data-act="tempoGo" data-x="' + xi + '" aria-label="Tempo timer">⏱ Tempo</button>' + '<button class="btn small ghost grow" data-act="xdOpen" data-x="' + xi + '" aria-label="Add a drop set or rest-pause">🔥 Drop set</button>' : '') + '</div></div></div>';
   }).join('');
   return '<div class="screen" style="gap:14px;padding-top:0"><div class="wk-top"><div><div class="clock" id="clock">0:00</div></div><div class="grow note" id="wk-stats">' + totalDone + (totalDone === 1 ? ' set' : ' sets') + ' · ' + volDisp(vol) + ' ' + unitL + '</div><button class="btn primary small" data-act="finish">Finish</button></div>' + restAlertTip() + tgBox() +
     (cards ? '<div class="wkgrid">' + cards + '</div>' : '<div class="empty"><h3>Empty workout</h3>Add your first exercise.</div>') +
@@ -658,12 +669,12 @@ function viewLib() {
   var list = filterEx(U.libQ, U.libGroups, U.libGear, U.libCat, U.libItem);
   var cats = '<option value="all">All types</option>' + Object.keys(CATS).map(function (k) { return '<option value="' + k + '"' + (U.libCat === k ? ' selected' : '') + '>' + CATS[k] + '</option>'; }).join('');
   var itemOpts = '<option value="all">Any equipment</option>' + ITEM_GROUPS.map(function (g) { return '<optgroup label="' + esc(g) + '">' + ITEMS.filter(function (i) { return i.g === g; }).map(function (i) { return '<option value="' + i.id + '"' + (U.libItem === i.id ? ' selected' : '') + '>' + esc(i.n) + '</option>'; }).join('') + '</optgroup>'; }).join('');
-  return '<div class="screen"><div class="screen-head"><div><div class="sub">' + EX.length + ' exercises with demos</div><h1>Library</h1></div></div>' +
+  return '<div class="screen"><div class="screen-head"><div><div class="sub">' + EX.length + ' exercises</div><h1>Library</h1></div></div>' +
     '<input class="input" id="libq" type="search" placeholder="Search exercises" value="' + esc(U.libQ) + '" aria-label="Search exercises">' +
     groupChips(U.libGroups, 'libGroup') +
     '<div class="seg" role="group" aria-label="Gear"><button aria-pressed="' + (U.libGear === 'mine') + '" data-act="libGear" data-k="mine">My ' + profName().toLowerCase() + ' gear</button><button aria-pressed="' + (U.libGear === 'all') + '" data-act="libGear" data-k="all">All gear</button></div>' +
     '<div class="row"><select class="input grow" id="libitem" aria-label="Equipment">' + itemOpts + '</select><select class="input grow" id="libcat" aria-label="Exercise type">' + cats + '</select></div>' +
-    '<div class="note" id="libcount">' + list.length + ' match' + (list.length === 1 ? '' : 'es') + '</div><div id="liblist">' + libList(list, U.libShown, 'openEx') + '</div></div>';
+    '<div class="note" id="libcount">' + list.length + ' match' + (list.length === 1 ? '' : 'es') + '</div><button class="btn block" data-act="xcNew">' + ico('plus').replace('<svg', '<svg width="18" height="18"') + ' Create your own exercise</button><div id="liblist">' + libList(list, U.libShown, 'openEx') + '</div></div>';
 }
 function refreshLibList() {
   var list = filterEx(U.libQ, U.libGroups, U.libGear, U.libCat, U.libItem);
@@ -858,8 +869,8 @@ function groupRankSheet(g, B) {
 function histSheet(id) {
   var w = statWorkouts().filter(function (x) { return x.id === id; })[0]; if (!w) return;
   var prior = S.workouts.filter(function (x) { return x.t < w.t; }), prs = findPRs(prior, w).map(function (p) { return p.n; });
-  var body = '<div class="grid2"><div class="stat"><div class="v">' + Math.round(w.dur / 60) + ' min</div><div class="k">Duration</div></div><div class="stat"><div class="v">' + volDisp(workoutVolume(w)) + ' ' + uLabel() + '</div><div class="k">Volume</div></div></div>' +
-    w.ex.map(function (e) { var ex = BYNAME[e.n]; return '<div class="section"><div class="row"><div class="thumb" style="width:64px">' + demoHTML(ex, false) + '</div><div class="xname grow">' + esc(e.n) + (prs.indexOf(e.n) >= 0 ? '<span class="pr">PR</span>' : '') + '</div></div><div>' + e.sets.map(function (s, i) { return '<div class="lrow"><span class="muted">Set ' + (i + 1) + '</span><span class="num" style="font-size:18px">' + setTxt(ex, s) + '</span></div>'; }).join('') + (isDist(ex) && distSummary(e.sets).indexOf('pace') > 0 ? '<div class="note">' + esc(distSummary(e.sets)) + '</div>' : '') + '</div></div>'; }).join('') +
+  var body = '<div class="grid2"><div class="stat"><div class="v">' + Math.round(w.dur / 60) + ' min</div><div class="k">Duration</div></div><div class="stat"><div class="v">' + volDisp(workoutVolume(w)) + ' ' + uLabel() + '</div><div class="k">Volume</div></div></div>' + (w.sample ? '' : coachHTML(w, prior)) +
+    w.ex.map(function (e) { var ex = BYNAME[e.n]; return '<div class="section"><div class="row"><div class="thumb" style="width:64px">' + demoHTML(ex, false) + '</div><div class="xname grow">' + esc(e.n) + (prs.indexOf(e.n) >= 0 ? '<span class="pr">PR</span>' : '') + '</div></div><div>' + e.sets.map(function (s, i) { return '<div class="lrow"><span class="muted">' + (s.k ? kTxt(s) : 'Set ' + e.sets.slice(0, i + 1).filter(isWork).length) + '</span><span class="num" style="font-size:18px">' + setTxt(ex, s) + '</span></div>'; }).join('') + (isDist(ex) && distSummary(e.sets).indexOf('pace') > 0 ? '<div class="note">' + esc(distSummary(e.sets)) + '</div>' : '') + '</div></div>'; }).join('') +
     (w.sample ? '' : (U.confirm === 'delhist' ? '<div class="banner"><span>Delete this workout?</span><span class="row"><button class="btn small danger" data-act="delhist2" data-id="' + esc(w.id) + '">Delete</button><button class="btn small" data-act="histCancel" data-id="' + esc(w.id) + '">Keep</button></span></div>' : '<button class="btn block ghost danger" data-act="delhist" data-id="' + esc(w.id) + '">Delete workout</button>'));
   if (!S.draft) body = '<button class="btn primary block" data-act="repeatW" data-id="' + esc(w.id) + '">Do this workout again</button>' + body;
   if (!w.sample) body = body + '<div class="row" style="gap:8px"><button class="btn grow" data-act="wkSendHist" data-id="' + esc(w.id) + '">👥 Send</button><button class="btn grow" data-act="wkSaveHist" data-id="' + esc(w.id) + '">☆ Save</button></div>';
@@ -910,14 +921,14 @@ function viewSettings() {
     '<div class="cols"><div class="col">' +
     (acctCard ? '<div class="sgroup"><div class="sghead"><h2>Account</h2></div>' + acctCard + '</div>' : '') +
     '<div class="sgroup"><div class="sghead"><h2>You</h2><div class="note">Used for your strength rank and calorie targets.</div></div>' + '<div class="section">' + bodyCard() + '</div>' + '<div class="section"><span class="field-label">Weight units</span><div class="seg" role="group"><button aria-pressed="' + (st.unit === 'lb') + '" data-act="unit" data-k="lb">Pounds</button><button aria-pressed="' + (st.unit === 'kg') + '" data-act="unit" data-k="kg">Kilograms</button></div></div>' + '</div>' +
-    '<div class="sgroup"><div class="sghead"><h2>Training</h2><div class="note">What the workout builder may use.</div></div>' + '<div class="section"><h2>Equipment</h2><div class="seg" role="group" aria-label="Which place to edit"><button aria-pressed="' + (st.profile === 'gym') + '" data-act="profile" data-k="gym">Gym</button><button aria-pressed="' + (st.profile === 'home') + '" data-act="profile" data-k="home">Home</button></div><div class="note">Tick what is available at your ' + profName().toLowerCase() + '. Built workouts only use ticked equipment; the Train tab switches between Gym and Home.</div><details class="card gdet"' + (U.gearOpen ? ' open' : '') + '><summary>Edit ' + profName().toLowerCase() + ' equipment · ' + gearList().length + ' of ' + ITEMS.length + ' ticked</summary>' + gearGrid() + '</details></div>' + '<div class="section"><span class="field-label">Exercise difficulty</span><div class="seg" role="group"><button aria-pressed="' + (st.level === 'beginner') + '" data-act="level" data-k="beginner">Beginner</button><button aria-pressed="' + (st.level === 'intermediate') + '" data-act="level" data-k="intermediate">Intermediate</button><button aria-pressed="' + (st.level === 'expert') + '" data-act="level" data-k="expert">Advanced</button></div></div>' + '<div class="section"><span class="field-label">Try new exercises</span><div class="seg" role="group" aria-label="Try new exercises">' + [[0, 'Rarely'], [1, 'Sometimes'], [2, 'Every time']].map(function (o) { return '<button aria-pressed="' + (freshLv() === o[0]) + '" data-act="freshOpt" data-k="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div><div class="note">Your main lifts keep repeating so you can track them. <b>Sometimes</b> swaps one smaller exercise for one you have never done in about every other workout; <b>Every time</b> adds one or two to each. They are marked <span class="newtag" style="margin-left:0">New</span></div></div>' + injurySettingsHTML() + '</div>' +
+    '<div class="sgroup"><div class="sghead"><h2>Training</h2><div class="note">What the workout builder may use.</div></div>' + '<div class="section"><h2>Equipment</h2><div class="seg" role="group" aria-label="Which place to edit"><button aria-pressed="' + (st.profile === 'gym') + '" data-act="profile" data-k="gym">Gym</button><button aria-pressed="' + (st.profile === 'home') + '" data-act="profile" data-k="home">Home</button></div><div class="note">Tick what is available at your ' + profName().toLowerCase() + '. Built workouts only use ticked equipment; the Train tab switches between Gym and Home.</div><details class="card gdet"' + (U.gearOpen ? ' open' : '') + '><summary>Edit ' + profName().toLowerCase() + ' equipment · ' + gearList().length + ' of ' + ITEMS.length + ' ticked</summary>' + gearGrid() + '</details>' + ownSettingsHTML() + '</div>' + '<div class="section"><span class="field-label">Exercise difficulty</span><div class="seg" role="group"><button aria-pressed="' + (st.level === 'beginner') + '" data-act="level" data-k="beginner">Beginner</button><button aria-pressed="' + (st.level === 'intermediate') + '" data-act="level" data-k="intermediate">Intermediate</button><button aria-pressed="' + (st.level === 'expert') + '" data-act="level" data-k="expert">Advanced</button></div></div>' + '<div class="section"><span class="field-label">Try new exercises</span><div class="seg" role="group" aria-label="Try new exercises">' + [[0, 'Rarely'], [1, 'Sometimes'], [2, 'Every time']].map(function (o) { return '<button aria-pressed="' + (freshLv() === o[0]) + '" data-act="freshOpt" data-k="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div><div class="note">Your main lifts keep repeating so you can track them. <b>Sometimes</b> swaps one smaller exercise for one you have never done in about every other workout; <b>Every time</b> adds one or two to each. They are marked <span class="newtag" style="margin-left:0">New</span></div></div>' + '<div class="section"><span class="field-label">Ask how hard each set was</span><div class="seg" role="group" aria-label="Ask how hard each set was"><button aria-pressed="' + efOn() + '" data-act="xeOpt" data-k="on">On</button><button aria-pressed="' + !efOn() + '" data-act="xeOpt" data-k="off">Off</button></div><div class="note">One tap after a set. Easy sets move your weight up sooner, and it backs off when you run out of reps. Always optional.</div></div>' + injurySettingsHTML() + '</div>' +
     '</div><div class="col">' +
     '<div class="sgroup"><div class="sghead"><h2>Workout alerts</h2></div>' + '<div class="section"><span class="field-label">Rest timer chime</span><div class="seg" role="group" aria-label="Rest timer chime"><button aria-pressed="' + (st.chime !== false && !chimeLoud()) + '" data-act="chimeOpt" data-k="on">With my music</button><button aria-pressed="' + (st.chime !== false && chimeLoud()) + '" data-act="chimeOpt" data-k="loud">Even on silent</button><button aria-pressed="' + (st.chime === false) + '" data-act="chimeOpt" data-k="off">Off</button></div><div class="note">A short chime when rest is over, through your headphones or speaker. ' + (typeof NATIVE !== 'undefined' && NATIVE.on ? 'In the iPhone app both choices keep your music playing; <b>Even on silent</b> also sounds with the ring switch on silent.' : '<b>With my music</b> plays over your music without stopping it, but iPhone keeps it quiet when the ring switch is on silent: rest alerts below can make the phone buzz instead. <b>Even on silent</b> sounds on silent too, but iPhone pauses your music for it. (The iPhone app does both: sound on silent, music still playing.) ') + 'Keep the app open on screen (it stays awake during workouts); iPhones pause web apps that are in the background.</div></div>' + restAlertCard() + '<div class="section"><span class="field-label">Voice cues for timers</span><div class="seg" role="group" aria-label="Voice cues"><button aria-pressed="' + (st.voice !== false) + '" data-act="voiceOpt" data-k="on">On</button><button aria-pressed="' + (st.voice === false) + '" data-act="voiceOpt" data-k="off">Off</button></div><div class="note">The hold and tempo timers talk you through it: the tempo timer says "down" and counts the seconds down, then "up".</div></div>' + '</div>' +
     (foldOfferable() ? '<div class="sgroup"><div class="sghead"><h2>Screen</h2></div><div class="section"><span class="field-label">Foldable phone layout</span><div class="seg" role="group" aria-label="Foldable phone layout">' + [['auto', 'Automatic'], ['on', 'On'], ['off', 'Off']].map(function (o) { return '<button aria-pressed="' + (foldPref() === o[0]) + '" data-act="foldOpt" data-k="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div><div class="note">For iPhone Duo. When the phone is open, screens split into two columns either side of the fold, and held sideways, pop-ups open on the right half like a book page. Closed, it looks like any iPhone. Automatic turns it on only on a foldable; this setting is for this device only.</div></div></div>' : '') +
     ((typeof healthSettingsCard === 'function' && healthSettingsCard()) ? '<div class="sgroup"><div class="sghead"><h2>Apple Health</h2></div>' + healthSettingsCard() + '</div>' : '') +
     '<div class="sgroup"><div class="sghead"><h2>Your data</h2></div>' + '<div class="section"><div class="note">' + status + '</div>' +
     '<div class="card section" style="gap:10px"><div class="xname">Backup file</div><div class="note">' + (st.lastBackup ? 'Last file saved ' + fmtDateLong(st.lastBackup) + '. ' : 'No backup file saved yet. ') + 'One file with everything: workouts, equipment, body stats. On iPhone it opens the share sheet. Choose <b>Save to Files</b> (iCloud Drive, or Google Drive if you have the app), or send it to yourself.</div><button class="btn primary block" data-act="exportFile">Save backup file</button><label class="btn block" for="restorefile" style="cursor:pointer">Restore from a backup file…</label><input type="file" id="restorefile" accept=".json,application/json,text/plain" hidden></div>' +
-    '<div class="card section" style="gap:10px"><div class="xname">Spreadsheet</div><div class="note">Every set you have logged, ready for Excel, Numbers or Google Sheets.</div><button class="btn block" data-act="exportCsv">Export to spreadsheet (CSV)</button></div>' +
+    '<div class="card section" style="gap:10px"><div class="xname">Spreadsheet</div><div class="note">Every set you have logged, ready for Excel, Numbers or Google Sheets.</div><button class="btn block" data-act="exportCsv">Export to spreadsheet (CSV)</button></div>' + importCard() +
     '<details class="card"><summary style="cursor:pointer;font-weight:600">Copy as text instead</summary><div class="section" style="gap:10px;margin-top:10px"><button class="btn block" data-act="exportCopy">Copy backup text</button><textarea class="input" id="restore" rows="3" style="padding:10px 14px;min-height:80px" placeholder="Paste backup text here to restore"></textarea><button class="btn block" data-act="restore">Restore from pasted text</button></div></details>' +
     (U.confirm === 'wipe' ? '<div class="banner"><span>Delete every workout and setting?</span><span class="row"><button class="btn small danger" data-act="wipe2">Delete all</button><button class="btn small" data-act="noconfirm">Keep</button></span></div>' : '<button class="btn block ghost danger" data-act="wipe">Delete all data</button>') + '</div>' + '</div>' +
     '</div></div>' +
@@ -1053,17 +1064,18 @@ function markSetDone(xi, si) {
   }
   if (!(+s.r > 0)) { toast(isTimed(X) ? 'Enter the seconds first, or use the hold timer.' : 'Enter the reps first.'); return false; }
   if (!bw && !(+s.w > 0)) { toast('Enter the weight first.'); return false; }
-  s.done = true; s.sug = false;
-  var nx = ex.sets[si + 1]; if (nx && !nx.done && nx.sug && (nx.w == null)) nx.w = s.w;
+  s.done = true; s.sug = false; U.ef = isWork(s) ? { id: S.draft.id, x: xi, s: si } : null;
+  if (dsNext(ex, si, s)) return true;
+  var nx = ex.sets[si + 1]; if (nx && !nx.done && nx.sug && !nx.k && (nx.w == null)) nx.w = s.w;
   var rs = s.wu ? 45 : (ex.rest || 90), nxt = S.draft.ex[xi + 1];
   if (ex.ss && !s.wu && nxt && nxt.sets.some(function (q) { return !q.done && !q.wu; })) {
     // superset: no rest yet, go straight to the next exercise
     U.rest = null; persist({ draft: true }); render();
     var nc = document.querySelectorAll('.xcard')[xi + 1]; if (nc) nc.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    if (!s.wu) livePR(ex, s, 'Superset: now ' + nxt.n); else toast('Superset: now ' + nxt.n); return true;
+    if (isWork(s)) livePR(ex, s, 'Superset: now ' + nxt.n); else toast('Superset: now ' + nxt.n); return true;
   }
   U.rest = { end: Date.now() + rs * 1000, total: rs, end0: Date.now() }; unlockAudio();
-  if (!s.wu) livePR(ex, s);
+  if (isWork(s)) livePR(ex, s);
   persist({ draft: true }); render(); return true;
 }
 /* the live workout is over: stop the live session, rest timer and screen wake lock */
@@ -1090,13 +1102,14 @@ function finishWorkout(force) {
   if (!w.ex.length) { closeSheet(); toast('Check off at least one set first.'); return; }
   closeSheet();
   endSession();
-  var prs = findPRs(realWorkouts(), w);
+  var prs = findPRs(realWorkouts(), w), ranges = {}, coach; S.draft.ex.forEach(function (e) { ranges[e.n] = { lo: e.lo, hi: e.hi }; });
+  coach = coachHTML(w, realWorkouts().filter(function (x) { return x.t < w.t; }), ranges);
   S.workouts.push(w); S.workouts.sort(function (a, b) { return a.t - b.t; });
   S.draft = null; U.rest = null; U.plan = null; U.confirm = null; tick();
   persist({ draft: true, month: w.t });
   if (typeof NATIVE !== 'undefined' && NATIVE.on) nativeSaveWorkout(w);
   try { if (wakeLock) wakeLock.release(); } catch (e) { } wakeLock = null;
-  var body = '<div class="grid2"><div class="stat"><div class="v">' + Math.round(w.dur / 60) + ' min</div><div class="k">Time</div></div><div class="stat"><div class="v">' + workoutSets(w) + '</div><div class="k">Sets</div></div><div class="stat"><div class="v">' + volDisp(workoutVolume(w)) + '</div><div class="k">Volume (' + uLabel() + ')</div></div><div class="stat"><div class="v">' + prs.length + '</div><div class="k">New bests</div></div></div>' +
+  var body = '<div class="grid2"><div class="stat"><div class="v">' + Math.round(w.dur / 60) + ' min</div><div class="k">Time</div></div><div class="stat"><div class="v">' + workoutSets(w) + '</div><div class="k">Sets</div></div><div class="stat"><div class="v">' + volDisp(workoutVolume(w)) + '</div><div class="k">Volume (' + uLabel() + ')</div></div><div class="stat"><div class="v">' + prs.length + '</div><div class="k">New bests</div></div></div>' + coach +
     (prs.length ? '<div class="section"><h3 style="font-size:20px">New bests</h3>' + prs.map(function (p) { var ex = BYNAME[p.n]; return '<div class="lrow"><span>' + esc(p.n) + '</span><span class="num up" style="color:var(--up);font-size:18px">' + (isBW(ex) ? Math.round(p.best) + ' reps' : toDisp(p.best, unit()) + ' ' + uLabel()) + '</span></div>'; }).join('') + '</div>' : '') +
     '<div class="section"><h3 style="font-size:20px">Muscles now</h3>' + recoveryHTML(true) + '</div><div class="row"><button class="btn grow" data-act="shareW" data-id="' + esc(w.id) + '">Share</button><button class="btn primary grow" data-act="doneSummary">Done</button></div>';
   render(); openSheet('Workout saved', body);
@@ -1106,6 +1119,7 @@ function finishWorkout(force) {
 document.addEventListener('click', function (ev) {
   var el = ev.target.closest('[data-act]'); if (!el) return;
   var a = el.dataset.act, d = el.dataset, st = S.settings;
+  if (a.charAt(0) === 'x' && extrasClick(a, d)) return;
   if (a.indexOf('eat') === 0 && eatClick(a, d, el)) return;
   if ((a.indexOf('tg') === 0 || a.indexOf('safari') === 0) && tgClick(a, d)) return;
   if (a.indexOf('body') === 0 && a !== 'bodyEdit' && a !== 'bodySave' && a !== 'bodySex' && bodyClick(a, d)) return;
@@ -1140,7 +1154,7 @@ document.addEventListener('click', function (ev) {
     var xe = S.draft.ex[+d.x], xx = BYNAME[xe.n];
     if (xe.sets.some(function (s) { return s.done; })) { toast('You already logged sets on this one. Remove it to swap.'); return; }
     var g0 = xx && xx.p[0]; if (!g0) { toast('No other matching exercise for that muscle.'); return; }
-    var itm = { n: xe.n, g: g0, comp: isComp(xx), sets: xe.sets.filter(function (q) { return !q.wu; }).length || 3, lo: xe.lo, hi: xe.hi, rest: xe.rest };
+    var itm = { n: xe.n, g: g0, comp: isComp(xx), sets: xe.sets.filter(isWork).length || 3, lo: xe.lo, hi: xe.hi, rest: xe.rest };
     var nw = swapExercise({ minutes: st.minutes, groups: [g0], gear: gearList(), level: st.level, goal: st.goal }, S.draft.ex.map(function (z) { return { n: z.n }; }), itm, realWorkouts(), (Date.now() % 99991) + 1);
     if (!nw) { toast('No other ' + g0.toLowerCase() + ' exercise fits your equipment.'); return; }
     S.draft.ex[+d.x] = easyMk(makeWorkoutEx(realWorkouts(), nw, unit())); persist({ draft: true }); if (sheetOpen()) closeSheet(); render(); toast('Swapped to ' + nw.n); return;
@@ -1175,7 +1189,7 @@ document.addEventListener('click', function (ev) {
     persist({ draft: true }); render(); return;
   }
   if (a === 'addSet' && isDist(BYNAME[S.draft.ex[+d.x].n])) { S.draft.ex[+d.x].sets.push({ w: 0, r: null, d: null, tm: null, done: false }); persist({ draft: true }); render(); return; }
-  if (a === 'addSet') { var e2 = S.draft.ex[+d.x], l = e2.sets[e2.sets.length - 1]; e2.sets.push({ w: l ? l.w : null, r: l ? l.r : e2.lo, done: false, sug: true }); persist({ draft: true }); render(); return; }
+  if (a === 'addSet') { var e2 = S.draft.ex[+d.x], l = e2.sets.filter(isWork).slice(-1)[0] || e2.sets[e2.sets.length - 1]; e2.sets.push({ w: l ? l.w : null, r: l ? l.r : e2.lo, done: false, sug: true }); persist({ draft: true }); render(); return; }
   if (a === 'rmSet') {
     var e3 = S.draft.ex[+d.x], work = e3.sets.filter(function (q) { return !q.wu; });
     if (work.length > 1) { var li = e3.sets.lastIndexOf(work[work.length - 1]); e3.sets.splice(li, 1); }
@@ -1303,7 +1317,7 @@ document.addEventListener('click', function (ev) {
   if (a === 'plates') { var px = S.draft && S.draft.ex[+d.x], pset = px ? (px.sets.filter(function (q) { return !q.done && +q.w > 0; })[0] || px.sets.filter(function (q) { return +q.w > 0; }).slice(-1)[0]) : null; U.pcw = pset ? String(toDisp(pset.w, unit())) : ''; plateSheet(); return; }
   if (a === 'pcBar') { st.bar = +d.v; persist({ settings: true }); plateSheet(); return; }
   if (a === 'weekGoal') { st.weekGoal = st.weekGoal >= 6 ? 2 : st.weekGoal + 1; persist({ settings: true }); render(); return; }
-  if (a === 'repeatW') { var rw0 = statWorkouts().filter(function (x) { return x.id === d.id; })[0]; if (!rw0 || S.draft) return; newDraft(rw0.ex.filter(function (e) { return BYNAME[e.n]; }).map(function (e) { var it = defaultItem(e.n, st.goal); it.sets = Math.max(1, Math.min(8, e.sets.length)); return it; })); closeSheet(); U.tab = 'train'; render(); window.scrollTo(0, 0); toast('Same exercises, weights from last time'); return; }
+  if (a === 'repeatW') { var rw0 = statWorkouts().filter(function (x) { return x.id === d.id; })[0]; if (!rw0 || S.draft) return; newDraft(rw0.ex.filter(function (e) { return BYNAME[e.n]; }).map(function (e) { var it = defaultItem(e.n, st.goal); it.sets = Math.max(1, Math.min(8, e.sets.filter(isWork).length)); return it; })); closeSheet(); U.tab = 'train'; render(); window.scrollTo(0, 0); toast('Same exercises, weights from last time'); return; }
   if (a === 'warmup') { addWarmups(S.draft.ex[+d.x]); return; }
   if (a === 'restCycle') { var rc = S.draft.ex[+d.x], opts = [45, 60, 75, 90, 120, 150, 180, 240], nxt = opts.filter(function (o) { return o > rc.rest; })[0]; rc.rest = nxt || opts[0]; persist({ draft: true }); render(); toast('Rest ' + fmtDur(rc.rest)); return; }
   if (a === 'editW') { var ew = statWorkouts().filter(function (x) { return x.id === d.id; })[0]; if (!ew) return; U.edit = JSON.parse(JSON.stringify(ew)); editSheet(); return; }
@@ -1316,10 +1330,10 @@ document.addEventListener('click', function (ev) {
   if (a === 'shareW') { shareWorkout(d.id); return; }
   if (a === 'loadInfo') { var lx = BYNAME[d.n], lv = loadInfo(lx); openSheet('How to log ' + d.n, '<div class="card section loadbox"><div class="xname">⚖️ ' + esc(lv.s || 'Weight') + '</div><div class="note" style="font-size:15px">' + esc(lv.l) + '</div></div><button class="btn block" data-act="openEx" data-n="' + esc(d.n) + '">See how to do the exercise</button><button class="btn primary block" data-act="close">Got it</button>'); return; }
   if (a === 'injTap') { var ix = st.injuries.filter(function (j) { return j.a === d.k; })[0]; if (!ix) st.injuries.push({ a: d.k, s: 'careful' }); else if (ix.s === 'careful') ix.s = 'avoid'; else st.injuries = st.injuries.filter(function (j) { return j.a !== d.k; }); persist({ settings: true }); U.plan = null; render(); return; }
-  if (a === 'wkSendDraft') { shareWorkoutLink(S.draft.ex.map(function (e) { return [e.n, e.sets.filter(function (q) { return !q.wu; }).length, e.lo, e.hi, e.rest]; }), 'Workout together'); return; }
+  if (a === 'wkSendDraft') { shareWorkoutLink(S.draft.ex.map(function (e) { return [e.n, e.sets.filter(isWork).length || 1, e.lo, e.hi, e.rest]; }), 'Workout together'); return; }
   if (a === 'wkSendPlan') { shareWorkoutLink(U.plan.items.map(function (it) { return [it.n, it.sets, it.lo, it.hi, it.rest]; }), planTitle(U.plan.items.map(function (it) { return it.n; }))); return; }
   if (a === 'wkSavePlan') { saveTemplate(U.plan.items.map(function (it) { return [it.n, it.sets, it.lo, it.hi, it.rest]; }), planTitle(U.plan.items.map(function (it) { return it.n; })), ''); return; }
-  if (a === 'wkSendHist' || a === 'wkSaveHist') { var hw = statWorkouts().filter(function (x) { return x.id === d.id; })[0]; if (!hw) return; var hx = hw.ex.filter(function (e) { return BYNAME[e.n]; }).map(function (e) { var it = defaultItem(e.n, st.goal); return [e.n, e.sets.length, it.lo, it.hi, it.rest]; }), ht = planTitle(hw.ex.map(function (e) { return e.n; })); if (a === 'wkSendHist') shareWorkoutLink(hx, ht); else saveTemplate(hx, ht, ''); return; }
+  if (a === 'wkSendHist' || a === 'wkSaveHist') { var hw = statWorkouts().filter(function (x) { return x.id === d.id; })[0]; if (!hw) return; var hx = hw.ex.filter(function (e) { return BYNAME[e.n]; }).map(function (e) { var it = defaultItem(e.n, st.goal); return [e.n, e.sets.filter(isWork).length || 1, it.lo, it.hi, it.rest]; }), ht = planTitle(hw.ex.map(function (e) { return e.n; })); if (a === 'wkSendHist') shareWorkoutLink(hx, ht); else saveTemplate(hx, ht, ''); return; }
   if (a === 'wkStart') { var tw = d.id ? st.saved.filter(function (x) { return x.id === d.id; })[0] : U.inWk; if (!tw) return; if (S.draft) { toast('Finish or discard your current workout first.'); return; } newDraft(tw.x.filter(function (r) { return BYNAME[r[0]]; }).map(function (r) { return { n: r[0], sets: r[1], lo: r[2], hi: r[3], rest: r[4] }; })); U.inWk = null; closeSheet(); U.tab = 'train'; render(); window.scrollTo(0, 0); toast('Started. Weights are suggested from your own history.'); return; }
   if (a === 'wkKeep') { if (U.inWk) saveTemplate(U.inWk.x, U.inWk.t, U.inWk.f); U.inWk = null; closeSheet(); render(); return; }
   if (a === 'wkDel') { st.saved = st.saved.filter(function (x) { return x.id !== d.id; }); persist({ settings: true }); render(); return; }
@@ -1380,7 +1394,7 @@ document.addEventListener('click', function (ev) {
     var months = {}; S.workouts.forEach(function (w) { months[monthKey(w.t)] = 1; });
     var ids = S.workouts.map(function (w) { return w.id; });
     endSession();
-    S.workouts = []; S.draft = null; S.settings = defaults(); S.settings.deleted = ids.slice(-200); U.confirm = null; U.plan = null; if (acctMode() && srvOn()) S.settings.handle = SRV.name;
+    S.workouts = []; S.draft = null; S.settings = normSettings(defaults()); S.settings.deleted = ids.slice(-200); cxSync(); U.confirm = null; U.plan = null; if (acctMode() && srvOn()) S.settings.handle = SRV.name;
     // photos, the AI key and the friends sign-in live outside the workout data: clear them too
     try { if (typeof photosWipe === 'function') photosWipe(); localStorage.removeItem('ironledger.ak'); } catch (e) { }
     if (acctMode()) acctWiping = true;   // clears these months in your account too
@@ -1513,7 +1527,8 @@ function openPicker(mode, keep) {
   openSheet('Add exercise', '<input class="input" id="pickq" type="search" placeholder="Search exercises" value="' + esc(U.pickQ) + '" aria-label="Search exercises">' + groupChips(U.pickGroups, 'pickGroup') + '<div id="picklist">' + pickList() + '</div>', { focus: keep ? null : '#pickq' });
   U.pickMode = mode;
 }
-function pickList() { return libList(filterEx(U.pickQ, U.pickGroups, U.pickQ ? 'all' : 'mine', 'all', 'all').slice(0, 400), U.pickShown || 30, 'pickRow').replace(/data-act="libMore"/, 'data-act="pickMore"'); }
+function pickList() { return pickRows() + '<button class="btn block" style="margin-top:12px" data-act="xcNew" data-q="' + esc(U.pickQ.trim()) + '">' + (U.pickQ.trim() ? 'Create “' + esc(U.pickQ.trim()) + '”' : 'Create your own exercise') + '</button>'; }
+function pickRows() { return libList(filterEx(U.pickQ, U.pickGroups, U.pickQ ? 'all' : 'mine', 'all', 'all').slice(0, 400), U.pickShown || 30, 'pickRow').replace(/data-act="libMore"/, 'data-act="pickMore"'); }
 function refreshPick() { var l = $('#picklist'); if (l) l.innerHTML = pickList(); }
 function addExerciseTo(name) {
   var mode = U.pickMode || (S.draft ? 'draft' : 'plan'), it = defaultItem(name, S.settings.goal);
@@ -1556,7 +1571,7 @@ function altPick(name) {
   var A = U.alt, cur = altCurrent(); if (!A || !cur) return;
   var nx = BYNAME[name], old = BYNAME[cur.n], it = defaultItem(name, S.settings.goal);
   if (A.mode === 'draft') {
-    var n = cur.sets.filter(function (q) { return !q.wu; }).length || it.sets;
+    var n = cur.sets.filter(isWork).length || it.sets;
     var keepRange = isBW(nx) === isBW(old);
     S.draft.ex[A.i] = easyMk(makeWorkoutEx(realWorkouts(), { n: name, sets: n, lo: keepRange ? cur.lo : it.lo, hi: keepRange ? cur.hi : it.hi, rest: cur.rest }, unit()));
     persist({ draft: true });
@@ -1596,12 +1611,12 @@ async function saveBackup() {
 }
 function csvCell(v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
 async function saveCsv() {
-  var rows = [['Date', 'Workout minutes', 'Exercise', 'Muscle', 'Set', 'Weight (' + uLabel() + ')', 'Reps', 'Est. 1RM (' + uLabel() + ')', 'Distance (' + dU() + ')', 'Time', 'Pace (per ' + dU() + ')']];
+  var rows = [['Date', 'Workout minutes', 'Exercise', 'Muscle', 'Set', 'Weight (' + uLabel() + ')', 'Reps', 'Est. 1RM (' + uLabel() + ')', 'Distance (' + dU() + ')', 'Time', 'Pace (per ' + dU() + ')', 'Type', 'Effort']];
   S.workouts.forEach(function (w) {
     var ds = localDate(w.t);
     w.ex.forEach(function (e) { var ex = BYNAME[e.n]; e.sets.forEach(function (s, i) {
-      if (isDist(ex)) { rows.push([ds, Math.round((w.dur || 0) / 60), e.n, ex.p.join('/'), i + 1, '', '', '', +s.d > 0 ? dToDisp(+s.d) : '', +s.tm > 0 ? fmtDur(+s.tm) : '', paceSec(+s.d, +s.tm) ? fmtDur(paceSec(+s.d, +s.tm)) : '']); return; }
-      var wt = +s.w || 0, rp = +s.r || 0; rows.push([ds, Math.round((w.dur || 0) / 60), e.n, ex ? ex.p.join('/') : '', i + 1, wt ? toDisp(wt, unit()) : '', rp, wt && rp ? toDisp(wt * (1 + rp / 30), unit()) : '', '', '', '']);
+      if (isDist(ex)) { rows.push([ds, Math.round((w.dur || 0) / 60), e.n, ex.p.join('/'), i + 1, '', '', '', +s.d > 0 ? dToDisp(+s.d) : '', +s.tm > 0 ? fmtDur(+s.tm) : '', paceSec(+s.d, +s.tm) ? fmtDur(paceSec(+s.d, +s.tm)) : '', '', '']); return; }
+      var wt = +s.w || 0, rp = +s.r || 0; rows.push([ds, Math.round((w.dur || 0) / 60), e.n, ex ? ex.p.join('/') : '', i + 1, wt ? toDisp(wt, unit()) : '', rp, wt && rp ? toDisp(wt * (1 + rp / 30), unit()) : '', '', '', '', kTxt(s), efTxt(s)]);
     }); });
   });
   if (rows.length < 2) { toast('Log a workout first.'); return; }
@@ -1613,11 +1628,12 @@ function localDate(t) { var d = new Date(t); return d.getFullYear() + '-' + ('0'
 function restoreFrom(txt) {
   var j; try { j = JSON.parse(txt); } catch (e) { toast('That is not a valid backup.'); return; }
   if (!j || !Array.isArray(j.workouts)) { toast('That backup has no workouts.'); return; }
+  var mineCx = S.settings.custom || [], addCx = function (L) { var h = {}; L.forEach(function (c) { h[c.n] = 1; }); return L.concat((j.settings && Array.isArray(j.settings.custom) ? j.settings.custom : []).filter(function (c) { return c && typeof c.n === 'string' && Array.isArray(c.p) && !h[c.n]; })); };
   var have = {}; S.workouts.forEach(function (w) { have[w.id] = 1; }); var added = 0, ids = [];
   j.workouts.forEach(function (w) {
     if (!w || !w.id || !Array.isArray(w.ex) || !w.t || have[w.id]) return;
-    var ok = w.ex.every(function (e) { return e && BYNAME[e.n] && Array.isArray(e.sets); }); if (!ok) return;
-    S.workouts.push({ id: String(w.id), t: +w.t, dur: +w.dur || 3600, ex: w.ex.map(function (e) { return { n: e.n, sets: e.sets.map(function (s) { var o = { w: +s.w || 0, r: +s.r || 0 }; ['d', 'tm', 'tp'].forEach(function (k) { if (+s[k] > 0) o[k] = +s[k]; }); return o; }) }; }), ed: Date.now() });
+    var ok = w.ex.every(function (e) { return e && typeof e.n === 'string' && e.n && Array.isArray(e.sets); }); if (!ok) return;
+    S.workouts.push({ id: String(w.id), t: +w.t, dur: +w.dur || 3600, ex: w.ex.map(function (e) { return { n: e.n, sets: e.sets.map(function (s) { var o = { w: +s.w || 0, r: +s.r || 0 }; ['d', 'tm', 'tp'].forEach(function (k) { if (+s[k] > 0) o[k] = +s[k]; }); if (+s.ef >= 1 && +s.ef <= 3) o.ef = +s.ef; if (s.k === 'd' || s.k === 'r') o.k = s.k; return o; }) }; }), ed: Date.now() });
     if (w.easy) S.workouts[S.workouts.length - 1].easy = 1;
     if (w.pg && w.pg.id) S.workouts[S.workouts.length - 1].pg = { id: String(w.pg.id), w: +w.pg.w || 0, d: +w.pg.d || 0 };
     dirtyMonths[monthKey(+w.t)] = 1; added++; ids.push(String(w.id));
@@ -1627,6 +1643,7 @@ function restoreFrom(txt) {
   if (j.settings && typeof j.settings === 'object' && (!S.at.settings || isFreshSettings() || confirm('Also restore the settings from this backup (body stats, gear, saved workouts, notes)? This replaces your current settings.'))) {
     var keepDel = S.settings.deleted || []; S.settings = normSettings(Object.assign(defaults(), j.settings)); S.settings.deleted = keepDel; setsBack = true;
   }
+  S.settings.custom = addCx(mineCx); cxSync();   // your own exercises come back either way
   // un-delete what came back, here and on other devices
   S.settings.deleted = (S.settings.deleted || []).filter(function (x) { return ids.indexOf(x) < 0; });
   S.settings.undel = (S.settings.undel || []).concat(ids).slice(-500);
@@ -1752,7 +1769,7 @@ function addWarmups(e) {
   [[.5, 8], [.7, 5], [.85, 3]].forEach(function (p) { if (p[0] === .85 && dispW < (kg ? 60 : 135)) return; plan.push([p[0] * dispW, p[1]]); });
   var seen = {}, sets = [];
   plan.forEach(function (p) {
-    var v = Math.max(bar || 0, Math.round(p[0] / step) * step); if (v <= 0 || v >= dispW || seen[v]) return; seen[v] = 1;
+    var v = Math.max(bar || 0, Math.round(p[0] / step) * step); if (ownedFor(ex)) v = +toDisp(snapW(ex, kg ? p[0] * LB : p[0], -1), unit()); if (v <= 0 || v >= dispW || seen[v]) return; seen[v] = 1;
     sets.push({ w: kg ? v * LB : v, r: p[1], done: false, sug: false, wu: true });
   });
   if (!sets.length) { toast('This weight is light enough to start without a warm-up.'); return; }
@@ -1873,7 +1890,7 @@ function loadInfo(ex) {
     return { h: '+' + U2, s: 'Added weight only', l: 'Leave it at 0 for plain bodyweight. Only enter extra weight you add, like a vest, belt or dumbbell. Your reps are what get tracked.' };
   }
   if (q === 'dumbbell' || (has('dumbbell') && !has('barbell') && !has('ezbar'))) {
-    var single = /one[- ]arm|single|goblet|good morning|waiter|dead-stop|half-kneeling|dumbbell leg curl|dumbbell wall sit|dumbbell swing|vertical swing|kneeling squat|pull-through|suitcase|plie|pullover|sumo deadlift|russian twist|woodchop|glute bridge|one dumbbell|^dumbbell (?:raise|side bend)$|two-arm.*one dumbbell|^seated triceps press$|^dumbbell snatch$/.test(n) || /tricep.*extension/.test(n) && !/lying|two-arm|pronated grip|decline|^dumbbell floor|^incline dumbbell/.test(n);
+    var single = ex.cu ? !!ex.one : /one[- ]arm|single|goblet|good morning|waiter|dead-stop|half-kneeling|dumbbell leg curl|dumbbell wall sit|dumbbell swing|vertical swing|kneeling squat|pull-through|suitcase|plie|pullover|sumo deadlift|russian twist|woodchop|glute bridge|one dumbbell|^dumbbell (?:raise|side bend)$|two-arm.*one dumbbell|^seated triceps press$|^dumbbell snatch$/.test(n) || /tricep.*extension/.test(n) && !/lying|two-arm|pronated grip|decline|^dumbbell floor|^incline dumbbell/.test(n);
     return single
       ? { h: U2 + ' (1 DB)', s: 'Weight of the dumbbell', l: 'You use one dumbbell here. Enter its weight, e.g. 40.' }
       : { h: U2 + ' EACH', s: 'Per dumbbell', l: 'Enter the weight of ONE dumbbell. Holding two 50s? Enter 50, not 100. Strength ranks are set up this way too.' };
@@ -1929,6 +1946,8 @@ function wkDecode(txt) {
 }
 function shareBase() { return (!window.claude && /^https?:$/.test(location.protocol) && !/localhost|127\.0\.0\.1/.test(location.hostname)) ? location.origin + location.pathname : 'https://jakesilverthorn-a11y.github.io/iron-ledger/'; }
 function shareWorkoutLink(x, title) {
+  var own = x.filter(function (r) { return BYNAME[r[0]] && BYNAME[r[0]].cu; }).length; x = x.filter(function (r) { return !(BYNAME[r[0]] && BYNAME[r[0]].cu); });
+  if (!x.length) { toast('Exercises you made yourself can\'t be sent to friends yet.'); return; } if (own) toast(own + ' of your own exercises left out: friends don\'t have ' + (own > 1 ? 'them' : 'it'));
   var from = S.settings.handle || (typeof SRV !== 'undefined' && SRV.name) || '';
   var url = shareBase() + '#wk=' + wkEncode({ f: from, t: title, x: x });
   var text = (from ? from + ' sent you' : 'Here\'s') + ' a workout: ' + title + ' (' + x.length + ' exercises). Open it in Iron Ledger:';

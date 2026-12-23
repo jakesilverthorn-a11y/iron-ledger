@@ -8,7 +8,7 @@ function weekSets(W, from, to) {
     if (w.t < from || w.t >= to) return;
     w.ex.forEach(function (e) {
       var x = BYNAME[e.n]; if (!x || x.c === 'stretching') return;
-      var k = e.sets.length;
+      var k = 0; e.sets.forEach(function (q) { k += q.k ? 0.5 : 1; });   // a drop or rest-pause piece counts as half
       x.p.forEach(function (g) { if (n[g] != null) n[g] += k; });
       x.s.forEach(function (g) { if (n[g] != null && x.p.indexOf(g) < 0) n[g] += k * 0.5; });
     });

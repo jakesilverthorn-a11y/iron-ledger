@@ -159,9 +159,9 @@ function easyCard() {
 }
 function easyItem(e) {   // lighten one exercise of a new workout
   var x = BYNAME[e.n]; if (!x || isDist(x) || x.c === 'stretching') return e;
-  if (e.sets.length > 2) e.sets.pop();
+  if (e.sets.length > 2) e.sets.pop(); delete e.hint;
   var inc = unit() === 'kg' ? 2.5 * LB : 5;
-  e.sets.forEach(function (s) { if (+s.w > 0) s.w = Math.max(inc, Math.floor(s.w * 0.9 / inc + 1e-6) * inc); else if (isBW(x) && +s.r > 3) s.r = Math.max(3, Math.round(s.r * 0.8)); });
+  e.sets.forEach(function (s) { if (+s.w > 0) s.w = ownedFor(x) ? snapW(x, s.w * 0.9, -1) : Math.max(inc, Math.floor(s.w * 0.9 / inc + 1e-6) * inc); else if (isBW(x) && +s.r > 3) s.r = Math.max(3, Math.round(s.r * 0.8)); });
   return e;
 }
 

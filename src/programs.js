@@ -32,6 +32,12 @@ function pgDefaultLift(slot) {   // the one you do most, else the usual choice f
 }
 function pgStep() { return unit() === 'kg' ? 2.5 * LB : 5; }
 function pgRound(w) { var i = pgStep(); return Math.max(i, Math.round(w / i) * i); }
+/* planned weight and reps; when your closest dumbbell isn't the planned weight, the reps change so the set is just as hard */
+function pgLoad(n, w, r) {
+  var x = BYNAME[n], t = pgRound(w), o = ownedFor(x) ? snapW(x, w) : t; if (o > t * 1.04 && repsAt(w, r, 0, o) < Math.max(2, r - 2)) o = snapW(x, w, -1);   // too heavy for the planned reps: the lighter one, more reps
+  if (Math.abs(o - t) <= t * .04) return { w: o, r: r };
+  return { w: o, r: clamp(Math.round(repsAt(w, r, 0, o)), Math.max(1, r - 3), r + 8), near: 1 };
+}
 
 /* ----- building ----- */
 function pgBuild(o) {
@@ -78,15 +84,15 @@ function pgMax(p, n) {
       var b = sessionBestRank(x, e.sets, w.t); if (!(b > 0)) return;
       if (!E) { E = b * 1.06; return; }   // you were asked to leave about 2 reps in reserve
       if (b > E) { E = Math.min(b, E * 1.07); return; }
-      var D = p.days[w.pg.d], m = D && D.m.filter(function (q) { return q.n === n; })[0], plan = m ? pgRound(E * Wk[2] * (m.lt ? .9 : 1)) : 0;
-      if (plan && e.sets.some(function (s) { return +s.w >= plan * .98 && +s.w <= plan * 1.02 && +s.r <= Wk[1] - 2; })) E *= .95;
+      var D = p.days[w.pg.d], m = D && D.m.filter(function (q) { return q.n === n; })[0], pl = m ? pgLoad(n, E * Wk[2] * (m.lt ? .9 : 1), Wk[1]) : null, plan = pl ? pl.w : 0;
+      if (plan && e.sets.some(function (s) { return !s.k && +s.w >= plan * .98 && +s.w <= plan * 1.02 && +s.r <= pl.r - 2; })) E *= .95;
     });
   });
   return E;
 }
 function pgMain(p, w, m) {   // one main lift in one week
-  var K = PG[p.k].wk[w], E = pgMax(p, m.n);
-  return { n: m.n, sets: K[0], r: K[1], w: E ? pgRound(E * K[2] * (m.lt ? .9 : 1)) : null, pct: Math.round(K[2] * (m.lt ? 90 : 100)), top: K[3] === 't' && !m.lt, easy: K[3] === 'e', lt: m.lt };
+  var K = PG[p.k].wk[w], E = pgMax(p, m.n), q = E ? pgLoad(m.n, E * K[2] * (m.lt ? .9 : 1), K[1]) : null;
+  return { n: m.n, sets: K[0], r: q ? q.r : K[1], w: q ? q.w : null, near: q && q.near, pct: Math.round(K[2] * (m.lt ? 90 : 100)), top: K[3] === 't' && !m.lt, easy: K[3] === 'e', lt: m.lt };
 }
 function pgMainTxt(q) { return q.sets + ' × ' + q.r + (q.top ? '+' : '') + (q.w ? ' at ' + toDisp(q.w, unit()) + ' ' + uLabel() + loadSuffix(BYNAME[q.n]) : ''); }
 
@@ -169,8 +175,8 @@ function pgStart(w, d) {
   S.draft.ex.forEach(function (e, i) {
     var q = Q[i];
     if (!q) { if (K[3] === 'e') easyItem(e); return; }
-    e.sets.forEach(function (s) { s.w = q.w; s.r = q.r; });
-    e.pgn = !q.w ? 'Pick a weight you could lift for about 2 more reps than the target.' : (q.pct + '% of your est. 1RM' + (q.top ? '. Last set: as many good reps as you can.' : q.easy ? '. Easy on purpose.' : q.lt ? '. Lighter day.' : '.'));
+    e.sets.forEach(function (s) { s.w = q.w; s.r = q.r; }); delete e.hint;
+    e.pgn = !q.w ? 'Pick a weight you could lift for about 2 more reps than the target.' : (q.pct + '% of your est. 1RM' + (q.top ? '. Last set: as many good reps as you can.' : q.easy ? '. Easy on purpose.' : q.lt ? '. Lighter day.' : '.') + (q.near ? ' Closest weight you have, with the reps matched to it.' : ''));
     if (q.top) e.plus = 1;
   });
   if (K[3] === 'e') S.draft.easy = 1;

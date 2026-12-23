@@ -51,6 +51,7 @@ function stretchKind(e) { if (!e || e.c !== 'stretching') return null; if (/SMR/
 var TIMED_RE = /\b(plank|wall sit|isometric|l-sit|hollow body hold|dead hang|static hold|goblet carry|overhead dumbbell carry)\b/i;
 function isTimed(e) {
   if (!e) return false;
+  if (e.cu) return !!e.tmd;   // your own exercise: you said how it is counted
   var k = stretchKind(e); if (k === 'static' || k === 'roll') return true;
   return TIMED_RE.test(e.n) && !/wipers|push up to side plank|plank (jacks|to push|pull)/i.test(e.n);
 }
@@ -192,23 +193,94 @@ function lastSession(workouts, name) {
   return null;
 }
 function incrementLb(ex, unit) { return unit === 'kg' ? 2.5 * LB : 5; }
-/* suggested starting weight (lb) and reps for next time */
+
+/* ---------- the dumbbells and kettlebells you own ----------
+   ownedWeights('db' | 'kb') gives the weights available where you train, in lb and sorted, or null for "any weight". */
+var ownedWeights = function (kind) { return null; };   // the UI points this at Settings
+function loadKind(ex) {
+  if (!ex || isBW(ex)) return null;
+  var g = ex.gear || [], has = function (x) { return g.indexOf(x) >= 0; };
+  if (ex.q === 'dumbbell' || (has('dumbbell') && !has('barbell') && !has('ezbar'))) return 'db';
+  if (ex.q === 'kettlebells' || (has('kettlebell') && !has('barbell'))) return 'kb';
+  return null;
+}
+function ownedFor(ex) { var k = loadKind(ex), L = k && ownedWeights(k); return L && L.length ? L : null; }
+var WEPS = 0.3;
+function stepUp(ex, w, unit) { var L = ownedFor(ex); if (!L) return w + incrementLb(ex, unit); for (var i = 0; i < L.length; i++) if (L[i] > w + WEPS) return L[i]; return null; }
+function stepDown(ex, w, unit) { var L = ownedFor(ex), inc = incrementLb(ex, unit); if (!L) return w - inc >= inc - WEPS ? w - inc : null; for (var i = L.length - 1; i >= 0; i--) if (L[i] < w - WEPS) return L[i]; return null; }
+/* the closest weight you own; dir -1 = never heavier than asked (unless there is nothing lighter) */
+function snapW(ex, w, dir) {
+  var L = ownedFor(ex); if (!L || !(w > 0)) return w;
+  var b = L[0]; L.forEach(function (x) { if (dir < 0 ? x <= w + WEPS : Math.abs(x - w) < Math.abs(b - w) - 1e-6) b = x; });
+  return b;
+}
+/* reps you could do at another weight, from w x r with "left" reps still in the tank */
+function repsAt(w, r, left, w2) { return 30 * (w * (1 + (r + (left || 0)) / 30) / w2 - 1); }
+/* effort, tapped after a set: 1 easy (3 or more reps left), 2 = one or two left, 3 = nothing left */
+var EF_LEFT = { 1: 3, 2: 1.5, 3: 0 };
+/* extra pieces of a set: 'd' = drop set (lighter, no rest), 'r' = rest-pause (short rest, same weight) */
+function isWork(s) { return !s.wu && !s.k; }
+function dropW(ex, w, unit) {
+  var L = ownedFor(ex), t = w * 0.78, inc = incrementLb(ex, unit);
+  if (L) { var b = null; L.forEach(function (x) { if (x < w - WEPS && (b == null || Math.abs(x - t) < Math.abs(b - t))) b = x; }); return b; }
+  var v = Math.round(t / inc) * inc; if (v > w - inc + WEPS) v = w - inc; return v >= inc - WEPS ? v : null;
+}
+
+/* suggested weight (lb) and reps for next time, with a few words on why when the weight changes */
 function suggest(workouts, name, lo, hi, unit) {
   var ex = BYNAME[name], ls = lastSession(workouts.filter(function (w) { return !w.easy; }), name) || lastSession(workouts, name);   // easy weeks don't lower what comes next
   if (!ls) return { w: isBW(ex) ? 0 : null, r: lo };
-  var sets = ls.e.sets, top = 0;
+  var sets = ls.e.sets.filter(function (s) { return !s.k; }), top = 0; if (!sets.length) sets = ls.e.sets;
   sets.forEach(function (s) { if ((+s.w || 0) > top) top = +s.w || 0; });
   var atTop = sets.filter(function (s) { return (+s.w || 0) === top; });
+  var rated = atTop.map(function (s) { return +s.ef || 0; }).filter(Boolean), easy = rated.length > 0 && rated.every(function (e) { return e === 1; }), maxed = rated.indexOf(3) >= 0;
+  var mn = Math.min.apply(null, atTop.map(function (s) { return +s.r || 0; })) || lo;
   if (isBW(ex)) {
     // reps from the sets done at that weight; aim one past your weakest of them, never below what you did
-    var mn = Math.min.apply(null, atTop.map(function (s) { return +s.r || 0; })) || lo;
-    return { w: top || 0, r: Math.max(lo, mn + (mn < hi ? (isTimed(ex) ? 5 : 1) : 0)) };
+    var up1 = isTimed(ex) ? 5 : easy ? 3 : 1;
+    return { w: top || 0, r: Math.max(lo, mn + (mn < hi ? up1 : easy && !isTimed(ex) ? 1 : 0)) };
   }
   if (!top) return { w: null, r: lo };   // logged with no weight: we don't know what to load
-  var allHit = atTop.length >= 1 && atTop.every(function (s) { return (+s.r || 0) >= hi; });
-  if (allHit) return { w: top + incrementLb(ex, unit), r: lo };
-  var reps = atTop.length ? Math.min.apply(null, atTop.map(function (s) { return +s.r || lo; })) : lo;
-  return { w: top, r: clamp(reps + (reps < hi ? 1 : 0), lo, hi) };
+  if (isTimed(ex)) { var tu = mn >= hi ? stepUp(ex, top, unit) : null; return tu ? { w: tu, r: lo } : { w: snapW(ex, top, -1), r: Math.max(lo, mn + 5) }; }
+  var L = ownedFor(ex), left = easy ? EF_LEFT[1] : 0, say = function (w) { return toDisp(w, unit); }, u = unit === 'kg' ? ' kg' : ' lb';
+  if (L && Math.abs(snapW(ex, top) - top) > WEPS) {   // last done with a weight you don't have here: the closest one, reps to match
+    var c = snapW(ex, top, -1), r0 = Math.floor(repsAt(top, mn, left, c));
+    if (c > top) r0 = Math.max(1, r0);
+    return { w: c, r: clamp(r0, 4, hi + 8), hint: 'Last time was ' + say(top) + u + '. ' + say(c) + ' is the closest you have here, so the reps are matched to it.' };
+  }
+  var allHit = atTop.every(function (s) { return (+s.r || 0) >= hi; }), nx = stepUp(ex, top, unit);
+  if (allHit || (easy && mn >= lo)) {
+    if (nx == null) return { w: top, r: clamp(mn + 1, lo, Math.max(hi + 8, 20)), hint: 'This is your heaviest. To keep it hard: more reps, a slow tempo, or a drop or rest-pause set at the end.' };
+    var pred = repsAt(top, mn, left, nx), need = Math.ceil(repsAt(nx, Math.max(1, lo - 2), 0, top) - 1e-6);
+    if (L ? mn + left >= need : (allHit || pred >= lo)) {
+      if (easy && allHit) { var n2 = stepUp(ex, nx, unit); if (n2 != null && repsAt(top, mn, left, n2) >= lo + 1) nx = n2; }
+      return { w: nx, r: allHit && !easy && !L ? lo : clamp(Math.round(repsAt(top, mn, left, nx)), Math.max(1, lo - 2), hi), hint: 'Up from ' + say(top) + ': ' + (easy ? 'last time felt easy.' : 'you hit all your reps.') };
+    }
+    if (need > 30) return { w: top, r: clamp(mn + 1, lo, 30), hint: 'Your next one up is ' + say(nx) + ', too big a jump for now. Add reps, slow the tempo, or finish with a drop or rest-pause set.' };
+    return { w: top, r: Math.max(mn + 1, lo), hint: 'Your next one up is ' + say(nx) + ', a big jump. Get ' + need + ' reps at ' + say(top) + ' first.' };
+  }
+  if (maxed && mn < lo) {
+    var dn = stepDown(ex, top, unit);
+    if (dn != null) return { w: dn, r: clamp(Math.floor(repsAt(top, mn, 0, dn)), Math.max(1, lo - 1), hi), hint: 'Down from ' + say(top) + ': last time you ran out before ' + lo + ' reps.' };
+  }
+  return { w: top, r: clamp(mn + (mn < hi ? 1 : 0), lo, hi) };
+}
+/* a tap on how the set felt adjusts the sets still to come (only ones the app filled in) */
+function effortAdjust(ex, e, si, unit) {
+  var s = e.sets[si], out = null; if (!s || isTimed(ex)) return null;
+  for (var i = si + 1; i < e.sets.length; i++) {
+    var q = e.sets[i]; if (q.done || q.wu || q.k || !q.sug) continue;
+    if (q.o) { q.w = q.o[0]; q.r = q.o[1]; delete q.o; }   // undo an earlier tap before applying this one
+    if (e.pgn || !(+s.r > 0)) continue;                    // a program plans its own weights
+    var w = +s.w || 0, was = [q.w, q.r];
+    if (isBW(ex)) { if (+s.ef === 1) { q.o = was; q.r = +s.r + 2; } else if (+s.ef === 3 && s.r > 3) { q.o = was; q.r = Math.max(1, s.r - 1); } if (q.o && !out) out = { w: 0, r: q.r }; continue; }
+    var t = null;
+    if (+s.ef === 1 && s.r >= e.lo) { t = stepUp(ex, w, unit); if (t != null && repsAt(w, +s.r, EF_LEFT[1], t) < e.lo) t = null; if (t == null && w > 0) { q.o = was; q.w = w; q.r = +s.r + 2; if (!out) out = { w: q.w, r: q.r }; continue; } }   // no weight in between: more reps instead
+    else if (+s.ef === 3 && s.r < e.lo) t = stepDown(ex, w, unit);
+    if (t == null) continue;
+    q.o = was; q.w = t; q.r = clamp(Math.floor(repsAt(w, +s.r, EF_LEFT[s.ef], t)), e.lo, Math.max(e.lo, e.hi)); if (!out) out = { w: q.w, r: q.r };
+  }
+  return out;
 }
 
 /* ---------- workout generator ---------- */
@@ -511,7 +583,8 @@ function makeWorkoutEx(workouts, item, unit) {
   var sg = suggest(workouts, item.n, item.lo, item.hi, unit);
   var sets = [];
   for (var i = 0; i < item.sets; i++) sets.push({ w: sg.w, r: sg.r, done: false, sug: true });
-  return { n: item.n, lo: item.lo, hi: item.hi, rest: item.rest, sets: sets };
+  var out = { n: item.n, lo: item.lo, hi: item.hi, rest: item.rest, sets: sets }; if (sg.hint) out.hint = sg.hint;
+  return out;
 }
 function timedItem(e) {
   var k = stretchKind(e);
@@ -532,7 +605,7 @@ function finishDraft(draft, now) {
   var ex = [];
   draft.ex.forEach(function (e) {
     var sets = e.sets.filter(function (s) { return s.done && !s.wu && (+s.r > 0); }).map(function (s) {
-      var o = { w: +s.w || 0, r: +s.r || 0 }; if (+s.d > 0) o.d = +s.d; if (+s.tm > 0) o.tm = +s.tm; if (+s.tp > 0) o.tp = +s.tp; return o;
+      var o = { w: +s.w || 0, r: +s.r || 0 }; if (+s.d > 0) o.d = +s.d; if (+s.tm > 0) o.tm = +s.tm; if (+s.tp > 0) o.tp = +s.tp; if (+s.ef > 0) o.ef = +s.ef; if (s.k) o.k = s.k; return o;
     });
     if (sets.length) ex.push({ n: e.n, sets: sets });
   });
@@ -542,7 +615,7 @@ function finishDraft(draft, now) {
   return out;
 }
 function workoutVolume(w) { var v = 0; w.ex.forEach(function (e) { if (isDist(BYNAME[e.n])) return; e.sets.forEach(function (s) { v += (+s.w || 0) * (+s.r || 0); }); }); return v; }
-function workoutSets(w) { var n = 0; w.ex.forEach(function (e) { n += e.sets.length; }); return n; }
+function workoutSets(w) { var n = 0; w.ex.forEach(function (e) { n += e.sets.filter(isWork).length; }); return n; }
 function findPRs(prior, w) {
   var res = [], seen = {};
   w.ex.forEach(function (e) {
@@ -708,7 +781,8 @@ function setDose(x, s, best) {
   var rel = best > 0 ? Math.min(1.05, m / best) : 1;           // 1 = as hard as your best on this exercise
   var effort = 0.25 + 0.75 * rel * rel;                       // warm-ups and light sets count much less
   var reps = clamp(0.8 + r / 40, 0.85, 1.3);                  // high-rep sets tire a muscle a bit more
-  return effort * reps;
+  if (+s.ef === 1) effort *= 0.8; else if (+s.ef === 3) effort = Math.min(1.1, effort * 1.12);   // how it felt, when you said so
+  return effort * reps * (s.k ? 0.6 : 1);                     // a drop or rest-pause piece is part of a set
 }
 /* the best estimated max you'd shown on each exercise up to time t (last 120 days), so each set is judged against you */
 function recBests(workouts) {
